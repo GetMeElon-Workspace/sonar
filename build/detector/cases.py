@@ -51,7 +51,7 @@ def build_case(day, t, c, tick, dist):
     lo, hi = max(lo, first - 200, 0), min(hi, int(np.searchsorted(t, t1, "right")) + 200, day.height)
     w = day.slice(lo, hi - lo).with_columns(pl.col("t").alias("_t"))
     rows = w.to_dicts()
-    ref = (rows[0]["bid_price_1"] + rows[0]["ask_price_1"]) / 2
+    ref = rows[0]["bid_price_1"]  # count ticks from the best bid, a whole tick, so no two levels round together
     ticks = lambda p: round((p - ref) / tick)
     live, frames, trades = {}, [], []
     for r in rows:

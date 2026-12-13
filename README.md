@@ -1,4 +1,6 @@
-# Spoofing detector and analyst desk
+# Sonar
+
+**Pulse sends out a market. Sonar listens for the false echoes.**
 
 Simudyne track, Algosoup FDE Hackathon, 13 December 2026. Scores every order in a trading day by how likely it is to be a spoof, then shows an analyst a short ranked list of cases with a replay of the order book.
 
@@ -22,7 +24,16 @@ Offline, CPU only. To rebuild: put the Simudyne `train/` and `public_test/` fold
 The second reader never changes a score or a rank. `predict` does not use it and needs no network.
 
 ## How it was tested
-Five folds, split by instrument, so each order is scored by a model that never saw that stock. The metric is the organisers' own: average precision per day, averaged over days. Results are in `build/out/metrics.json` after a run, with the worst instrument beside the mean. We also tried a second model that sees the scores of neighbouring orders. On 30 days it scored 0.469 against 0.490 for the simpler model on unseen stocks, so we dropped it. `python -m detector.train --campaign` runs it again.
+Five folds, split by instrument, so each order is scored by a model that never saw that stock. The metric is the organisers' own: average precision per day, averaged over days. 
+
+| On 80 days, 6,188,877 orders, 6,208 spoofs | Mean over days | Weakest stock |
+|---|---|---|
+| Simple rule | 0.033 | 0.006 |
+| Order model, stocks it never saw | 0.548 | 0.401 |
+
+Second reader: on 24 uncertain cases from other days it was right on 12, wrong on 3 and unsure on 9. Too few to prove much, which is why it only advises. On the day shown, 8 of the top 10 cases held a real spoof order.
+
+We also tried a second model that sees the scores of neighbouring orders. On 30 days it scored 0.469 against 0.490 for the simpler model on unseen stocks, so we dropped it. `python -m detector.train --campaign` runs it again.
 
 The day shown on the page is the one with the middle score, not the best.
 
