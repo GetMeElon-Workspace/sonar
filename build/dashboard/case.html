@@ -104,6 +104,21 @@ th:first-child,td:first-child{text-align:left}
 .link{border:0;padding:0;text-decoration:underline;text-underline-offset:4px;background:none!important}
 .good h2{font-size:22px;margin:22px 0 6px}
 .good table{font-size:16px}.good td{padding:6px}
+.good svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
+.good svg text{font:15px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--ink)}
+.good svg .dim{fill:var(--mute)}.good svg .b{font-weight:650}
+.grid{stroke:var(--line)}.fit{fill:none;stroke:var(--ink);stroke-width:3.5}
+.ideal{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:3 5}
+.band{fill:var(--bid);opacity:.38}.dot{fill:#1f5f95}.ci{stroke:#1f5f95;stroke-width:2}
+.draw{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.4s ease-out .2s forwards}
+.sweep{animation:sweep 1.4s ease-out .2s both}
+.pop{animation:pop .4s ease-out 1.3s both}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes sweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes pop{from{opacity:0}}
+.good .eq{font-size:17px;color:var(--ink);margin-top:8px}
+.sig{display:grid;grid-template-columns:350px 1fr 44px;gap:5px 14px;align-items:center;font-size:16px;line-height:1.25}
+.sig i{display:block;height:15px;background:var(--bid)}.sig b{text-align:right}
 .good p{font-size:15px;color:var(--mute);margin-bottom:6px}
 
 nav{position:fixed;left:0;right:0;bottom:0;height:44px;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:4px;z-index:2}
@@ -113,7 +128,7 @@ nav .done i{background:var(--mute)}
 nav [aria-current=true]{color:var(--ink);font-weight:650}
 nav [aria-current=true] i{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){.draw,.sweep,.pop{animation:none!important;stroke-dashoffset:0}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
@@ -332,16 +347,75 @@ function start(meta, all) {
       el("div", "go", btn(cur + 1 < END ? "Next case" : "See the result", "space", next, "main")));
   }
 
+  /* ---------- evidence charts ---------- */
+  const svg = (tag, at, ...kids) => {
+    const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in at) n.setAttribute(k, at[k]);
+    n.append(...kids); return n;
+  };
+  function frameOf(W, H, xt, yt, xName, yName, label) {
+    const L = 62, R = W - 14, T = 34, B = H - 54;
+    const X = f => L + f * (R - L), Y = f => B - f * (B - T);
+    const g = svg("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": label});
+    yt.forEach(v => g.append(svg("line", {class: "grid", x1: L, x2: R, y1: Y(v), y2: Y(v)}), svg("text", {class: "dim", x: L - 9, y: Y(v) + 5, "text-anchor": "end"}, num(v * 100) + "%")));
+    xt.forEach(([f, t]) => g.append(svg("line", {class: "grid", x1: X(f), x2: X(f), y1: T, y2: B}), svg("text", {class: "dim", x: X(f), y: B + 20, "text-anchor": "middle"}, t)));
+    g.append(svg("text", {class: "b", x: 0, y: 15}, yName), svg("text", {class: "b", x: R, y: H - 8, "text-anchor": "end"}, xName));
+    return {g, X, Y};
+  }
+  const path = pts => pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+  const QUARTERS = [0, .25, .5, .75, 1];
+
+  function confidenceChart(r) {
+    const lg = p => Math.log(p / (1 - p)), a = lg(r.line[0].score), z = lg(r.line[r.line.length - 1].score);
+    const at = p => (lg(Math.min(Math.max(p, 1e-9), 1 - 1e-9)) - a) / (z - a), inside = p => Math.max(0, Math.min(1, at(p)));
+    const ticks = [.0001, .001, .01, .1, .5, .9, .99, .999].filter(p => at(p) >= -.001 && at(p) <= 1.001).map(p => [at(p), num(p * 100, 2) + "%"]);
+    const {g, X, Y} = frameOf(760, 430, ticks, QUARTERS, "Model score, stretched at both ends", "How often it really was spoofing", "Fitted line of real spoof rate against model score");
+    const pts = k => r.line.map(q => [X(at(q.score)), Y(q[k])]);
+    g.append(svg("path", {class: "ideal", d: path(r.line.map(q => [X(at(q.score)), Y(q.score)]))}),
+      svg("path", {class: "band sweep", d: path([...pts("hi"), ...pts("lo").reverse()]) + "Z"}),
+      svg("path", {class: "fit draw", pathLength: 1, d: path(pts("y"))}));
+    const dots = svg("g", {class: "pop"});
+    r.bins.forEach(b => {
+      const x = X(inside(b.score));
+      dots.append(svg("line", {class: "ci", x1: x, x2: x, y1: Y(b.lo / 100), y2: Y(b.hi / 100)}), svg("circle", {class: "dot", cx: x, cy: Y(b.k / b.n), r: 5.5}));
+    });
+    g.append(dots, svg("text", {class: "b", x: 78, y: 62}, "Solid line: fitted to what really happened"), svg("text", {class: "dim", x: 78, y: 84}, "Dashed: if the raw score were exactly right"),
+      svg("text", {class: "dim", x: 78, y: 106}, `Dots: ${num(r.bins[0].n)} cases each, the top four ${num(r.bins[r.bins.length - 1].n)}, 95% range`));
+    return [el("h2", "", "Does the score mean what it says?"), el("p", "", "Past cases from other days, scored by a model that never saw their stock."), g,
+      el("p", "eq", `log odds of spoofing = ${fix(r.intercept, 2)} + ${fix(r.slope, 2)} \u00d7 log odds of the score`),
+      el("p", "", `n = ${num(r.n)} cases over ${num(r.days)} days, ${num(r.spoofs)} were spoofing. The 95% band treats cases as independent.`),
+      r.top ? el("p", "", `The line is too sure at the very top: it says ${num(r.top.line * 100)}%, but ${num(r.top.k)} of the ${num(r.top.n)} highest scoring cases were spoofing. So the percentage on each case is a count of similar past cases, not this line.`) : null].filter(has);
+  }
+  function catchChart(p) {
+    const {g, X, Y} = frameOf(760, 380, QUARTERS.map(v => [v, num(v * 100) + "%"]), QUARTERS, "Share of all spoof orders caught", "Share of alerts that were right", "Precision and recall, rule against model");
+    const pts = k => p[k].map(q => [X(q.recall), Y(q.precision)]);
+    const tag = (k, text, color, dy) => { const q = p[k].reduce((b, c) => Math.abs(c.recall - .4) < Math.abs(b.recall - .4) ? c : b); return svg("text", {class: "b", x: X(q.recall) + 10, y: Y(q.precision) + dy, style: "fill:" + color}, text); };
+    g.append(svg("path", {class: "fit", style: "stroke:#7a7092;stroke-dasharray:8 5", d: path(pts("rule"))}), svg("path", {class: "fit", style: "stroke:#1f5f95", d: path(pts("model"))}),
+      tag("model", "Model", "#1f5f95", -12), tag("rule", "Hand written rule", "#5f5678", -12));
+    return [el("h2", "", "The model against a hand written rule"), el("p", "", `${num(p.n)} orders over ${num(p.days)} days, ${num(p.spoofs)} of them spoofs. Higher and further right is better.`), g];
+  }
+  function signalBars(q) {
+    const box = el("div", "sig");
+    q.top.forEach(t => { const i = el("i"); i.style.width = (t.auc - .5) * 200 + "%"; box.append(el("span", "", t.name), el("span", "", i), el("b", "", fix(t.auc, 2))); });
+    return [el("h2", "", "The ten strongest signals on their own"), el("p", "", `How well each one alone separates ${num(q.spoofs)} spoofs from ${num(q.ordinary)} ordinary orders. 0.5 is a coin toss, 1 is perfect.`), box];
+  }
+
   function goodSection() {
     const s = el("section", "good"), cal = meta.calibration, ag = meta.agent;
     const NAMES = {A: "Rule", B: "Order model", C: "Campaign features"}, val = v => has(v) ? fix(v, 2) : "not run";
-    s.append(el("h2", "", "Can you trust the percentage?"));
-    if (cal && (cal.bins || []).length) s.append(el("p", "", [has(cal.cases) ? plural(cal.cases, "past case") : null, has(cal.days) ? plural(cal.days, "day") : null].filter(has).join(", over ") + "."),
-      table(["Score", "Were spoofing", "Share", "95% range"], cal.bins.map(b => [`${fix(b.from, 2)} to ${fix(b.to, 2)}`, `${num(b.k)} of ${num(b.n)}`, b.n > 0 && has(b.k) ? num(b.k / b.n * 100) + "%" : "n/a", has(b.lo) && has(b.hi) ? `${num(b.lo)}% to ${num(b.hi)}%` : "n/a"])));
-    else s.append(el("p", "", "No calibration table in this run."));
+    const ev = meta.evidence;
+    if (ev && ev.regression) s.append(...confidenceChart(ev.regression));
+    else {
+      s.append(el("h2", "", "Can you trust the percentage?"));
+      if (cal && (cal.bins || []).length) s.append(el("p", "", [has(cal.cases) ? plural(cal.cases, "past case") : null, has(cal.days) ? plural(cal.days, "day") : null].filter(has).join(", over ") + "."),
+        table(["Score", "Were spoofing", "Share", "95% range"], cal.bins.map(b => [`${fix(b.from, 2)} to ${fix(b.to, 2)}`, `${num(b.k)} of ${num(b.n)}`, b.n > 0 && has(b.k) ? num(b.k / b.n * 100) + "%" : "n/a", has(b.lo) && has(b.hi) ? `${num(b.lo)}% to ${num(b.hi)}%` : "n/a"])));
+      else s.append(el("p", "", "No calibration table in this run."));
+    }
+    if (ev && ev.pr) s.append(...catchChart(ev.pr));
+    if (ev && ev.signals) s.append(...signalBars(ev.signals));
     s.append(el("h2", "", "Does the model beat a rule?"), el("p", "", "Average precision on instruments it never saw, 0 to 1."),
       table(["Step", "Mean", "Worst fold"], (meta.ablation || []).map(a => [`${a.step}. ${NAMES[a.step] || ""}`, val(a.ap_mean), val(a.ap_worst_fold)])));
-    if (ag && has(ag.reviewed)) s.append(el("h2", "", "The second reader"), el("p", "", `Right on ${num(ag.right)} of ${num(ag.reviewed)} cases, unsure on ${num(ag.unsure)}.`));
+    if (ag && has(ag.reviewed)) s.append(el("h2", "", "The second reader"), el("p", "", `Tested on ${num(ag.reviewed)} uncertain past cases: right on ${num(ag.right)}, wrong on ${num(ag.reviewed - ag.right - ag.unsure)}, unsure on ${num(ag.unsure)}.`));
     return s;
   }
 

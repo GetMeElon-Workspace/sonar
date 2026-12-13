@@ -216,6 +216,7 @@ def make(file_id=None):
     dist = {k: o[k].to_numpy() for k in ("size_vs_depth5", "life_ms", "filled_share")}
     g = with_raw(g, day)
     reviews = json.loads((OUT / "reviews.json").read_text()) if (OUT / "reviews.json").exists() else {}
+    evidence = json.loads((OUT / "evidence.json").read_text()) if (OUT / "evidence.json").exists() else None
     cases = []
     for r in rank.iter_rows(named=True):
         if r["rank"] <= 10 or r["case"] in role:
@@ -230,7 +231,7 @@ def make(file_id=None):
            for s, k in (("A", "A_rule"), ("B", "B_model"), ("C", "C_campaign")) if k in metrics]
     return {"meta": {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model_step": step, "day": str(meta["date"]), "instrument": f"{meta['symbol']} ({meta['exchange']})",
                      "labelled": True, "orders_scored": o.height, "n_cases_day": rank.height, "spoof_orders_day": n_spoof, "rule_a_alerts_day": int(o["rule_a"].sum()), "tick_size": tick, "ablation": abl,
-                     "calibration": {"cases": past.height, "days": past["file_id"].n_unique(), "bins": bins(past)}, "agent": reviews.get("meta")}, "cases": cases}
+                     "calibration": {"cases": past.height, "days": past["file_id"].n_unique(), "bins": bins(past)}, "agent": reviews.get("meta"), "evidence": evidence}, "cases": cases}
 
 
 def main():
@@ -244,7 +245,7 @@ def main():
     for src, dst in (("case.html", "index.html"), ("template.html", "desk.html")):
         if (DASH / src).exists():
             (DASH / dst).write_text((DASH / src).read_text().replace("/*CASES_JSON*/", text.replace("</", "<\\/"), 1))
-    print(d["meta"], f"{len(text) / 1024:.0f} KB")
+    print({k: v for k, v in d["meta"].items() if k != "evidence"}, f"{len(text) / 1024:.0f} KB")
     if a.show:
         for c in d["cases"]:
             print(c["rank"], c["score"], c["pattern"], c["side"], len(c["orders"]), "orders", "truth", c["truth"], c["demo_role"] or "", {k: v["v"] for k, v in c["features"].items()})

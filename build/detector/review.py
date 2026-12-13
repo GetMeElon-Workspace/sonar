@@ -21,13 +21,33 @@ Spoofing: orders on one side with no intention to trade, placed to help a trade 
 Ordinary explanations: a market maker refreshing quotes, one large genuine order being moved, a reaction to a price move.
 Use only these facts, computed from the order book (percentiles are against all orders that day, 0 to 100; imbalance runs from -1 to 1; times are in ms):
 %s
-Reply with JSON only: {"verdict": "spoof" or "not_spoof" or "unsure", "reason": "one or two plain sentences, under 40 words, quoting numbers exactly as given"}"""
+Reply with JSON only: {"verdict": "spoof" or "not_spoof" or "unsure", "reason": "one or two plain sentences, under 40 words, quoting numbers exactly as given, in everyday words"}"""
+
+
+PLAIN = {
+    "n_orders": ("orders in the group", 1), "size_share_depth": ("their share of visible depth on their side, percent", 100),
+    "ticks_from_touch": ("distance from the best price, in ticks", 1), "lifetime_ms": ("how long they rested, in ms", 1),
+    "filled_share": ("share of their size that was filled, percent", 100), "opp_traded_volume": ("traded on the other side", 1),
+    "ms_trade_to_cancel": ("time from the last trade on the other side to the first cancel, in ms", 1),
+    "cancel_together": ("orders cancelled together", 1), "imbalance_before": ("book imbalance before", 1),
+    "imbalance_after": ("book imbalance after", 1), "mid_move_ticks": ("price move in ticks", 1),
+}
+
+
+def short(v):
+    v = round(float(v), 2)
+    return int(v) if v == int(v) else v
 
 
 def facts(c):
-    f = {k: v for k, v in c["features"].items() if v["v"] is not None}
-    return {"side": c["side"], **{k: (v if v["pct"] is not None else v["v"]) for k, v in f.items()},
-            "orders": [{k: x[k] for k in ("t_place_ms", "t_end_ms", "ticks", "size", "filled", "end")} for x in c["orders"][:10]]}
+    """Plain names and short numbers, because the reader quotes them on screen."""
+    f = {}
+    for k, v in c["features"].items():
+        if v["v"] is not None:
+            name, scale = PLAIN[k]
+            f[name] = short(scale * v["v"]) if v["pct"] is None else {"value": short(scale * v["v"]), "percentile": short(v["pct"])}
+    return {"side": c["side"], **f,
+            "orders": [{"placed at ms": x["t_place_ms"], "ended at ms": x["t_end_ms"], "price in ticks": x["ticks"], "size": short(x["size"]), "filled": short(x["filled"]), "ended by": x["end"]} for x in c["orders"][:10]]}
 
 
 def ask(c):
