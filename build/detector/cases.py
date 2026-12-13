@@ -245,6 +245,13 @@ def main():
     for src, dst in (("case.html", "index.html"), ("template.html", "desk.html")):
         if (DASH / src).exists():
             (DASH / dst).write_text((DASH / src).read_text().replace("/*CASES_JSON*/", text.replace("</", "<\\/"), 1))
+    # short version for a talk: one real case, one false alarm, one we missed
+    real = [c for c in d["cases"] if c["rank"] <= 10 and c["truth"] and c["features"]["opp_traded_volume"]["v"] and (c["agent"] or {}).get("numbers_ok")]
+    real.sort(key=lambda c: c["features"]["ms_trade_to_cancel"]["v"] or 1e9)
+    short = real[:1] + [c for r in ("false_alarm", "miss") for c in d["cases"] if c["demo_role"] == r]
+    if (DASH / "case.html").exists():
+        t = json.dumps({"meta": {**d["meta"], "show": True}, "cases": short}, separators=(",", ":"))
+        (DASH / "show.html").write_text((DASH / "case.html").read_text().replace("/*CASES_JSON*/", t.replace("</", "<\\/"), 1))
     print({k: v for k, v in d["meta"].items() if k != "evidence"}, f"{len(text) / 1024:.0f} KB")
     if a.show:
         for c in d["cases"]:

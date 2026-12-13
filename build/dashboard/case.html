@@ -160,7 +160,7 @@ function start(meta, all) {
   const table = (head, rows) => el("table", "", el("tr", "", ...head.map(h => el("th", "", h))), ...rows.map(r => el("tr", "", ...r.map(x => el("td", "", x)))));
   const other = s => s === "buy" ? "sell" : "buy";
 
-  const byRank = [...all].sort((a, b) => a.rank - b.rank);
+  const byRank = meta.show ? all.slice() : [...all].sort((a, b) => a.rank - b.rank);
   const top = byRank.filter(c => c.rank <= 10), rest = byRank.filter(c => c.rank > 10);
   const cases = [...top, ...rest], END = cases.length;
   const ROLE = {miss: "One we missed", decoy_low: "A decoy we ranked low"};
@@ -289,7 +289,7 @@ function start(meta, all) {
       conf.append(el("strong", "", num(f.pct) + "%"), " ", el("span", "", "of cases that scored like this were spoofing"));
       if (has(f.k) && has(f.n)) conf.append(past ? ", " : "", el("small", "", `${num(f.k)} of ${num(f.n)} past cases${has(f.lo) && has(f.hi) ? `, 95% range ${num(f.lo)}% to ${num(f.hi)}%` : ""}`));
     } else conf.append(el("small", "", "No past cases to compare this score with."));
-    return el("section", "claim" + (past ? " past" : ""), el("div", "pos", i < top.length ? `Case ${i + 1} of ${top.length}` : `${extraName(c)}, rank ${num(c.rank)} of ${num(meta.n_cases_day)}`), el("h1", "", claimText(c)), conf);
+    return el("section", "claim" + (past ? " past" : ""), el("div", "pos", i < top.length ? `Case ${i + 1} of ${meta.show ? byRank.length : top.length}` : `${extraName(c)}, rank ${num(c.rank)} of ${num(meta.n_cases_day)}`), el("h1", "", claimText(c)), conf);
   }
   function facts(c) {
     const F = c.features || {}, v = k => F[k] ? F[k].v : null, p = k => F[k] ? F[k].pct : null, opp = other(c.side);
@@ -423,7 +423,7 @@ function start(meta, all) {
   function render(scrollTo) {
     const m = $("main"); draw = null;
     if (cur < 0) {
-      m.replaceChildren(el("section", "open", el("h1", "", `${num(meta.orders_scored)} orders today. ${num(top.length)} need a person.`), el("div", "go", btn("Start", "space", next, "main"))));
+      m.replaceChildren(el("section", "open", el("h1", "", meta.show ? `${num(meta.orders_scored)} orders in one day. Sonar picks out ten cases. Here are ${num(byRank.length)}.` : `${num(meta.orders_scored)} orders today. ${num(top.length)} need a person.`), el("div", "go", btn("Start", "space", next, "main"))));
     } else if (cur === END) {
       const judged = cases.filter((c, i) => state[i].call && has(c.truth)), ok = judged.filter(c => (c.truth === 1) === (state[cases.indexOf(c)].call === "spoof")).length;
       m.replaceChildren(el("section", "open end", el("h1", "", judged.length ? `${num(ok)} of your ${plural(judged.length, "call")} matched the simulator.` : "No calls made yet."),
