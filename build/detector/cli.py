@@ -20,11 +20,9 @@ def main():
     m = joblib.load(MODEL)
     X = x.select(m["cols"]).to_numpy()
     mean = lambda models, data: np.mean([k.predict_proba(data)[:, 1] for k in models], axis=0)
-    if "big" in m:  # four views of the same order, averaged as log odds
-        M = x.select(m["more"]).to_numpy()
+    if "stack2" in m:  # the order alone, and the order with its neighbours, averaged as log odds
         first = mean(m["base"], X)
-        near = neighbour_scores(x, first)
-        views = [first, mean(m["stack2"], np.hstack([X, near])), mean(m["big"], M), mean(m["big2"], np.hstack([M, near]))]
+        views = [first, mean(m["stack2"], np.hstack([X, neighbour_scores(x, first)]))]
         views = [np.clip(v, 1e-7, 1 - 1e-7) for v in views]
         score = 1 / (1 + np.exp(-np.mean([np.log(v / (1 - v)) for v in views], axis=0)))
     else:
