@@ -18,25 +18,25 @@ The score is average precision per day, averaged over days. It measures how well
 
 ## See it
 
-Download [`build/dashboard/index.html`](build/dashboard/index.html) and open it in a browser. It is one file and needs no server or network. Space moves forward and the arrow keys change case. It shows ten cases from one simulated day, then one spoof we missed and one decoy we ranked low.
+Download [`build/dashboard/index.html`](build/dashboard/index.html) and open it in a browser. It is one file and needs no server or network. Space moves forward and the arrow keys change case. It shows ten cases from one simulated day, then one spoof we missed and one rule alert that was not a spoof, which the model ranked low.
 
 ## The problem
 
 Spoofing means placing orders you do not intend to fill, so the market looks busier on one side, then cancelling them once the price or another trade has gone your way. Honest traders cancel orders all the time, so one big cancelled order proves nothing.
 
-Fixed rules struggle with this. On the day we show, our own simple rule raises 650 alerts from 131,621 orders, and only 130 of those orders are spoofs.
+Fixed rules struggle with this. On the day we show, 130 of 131,621 orders are spoofs. We let our own simple rule raise 650 alerts, five for every real spoof, and only 4 of them were spoofs.
 
 ## How we thought about it
 
-These were our bets before writing the detector, and how each one turned out.
+These were our bets, and how each one turned out. We added the checkable confidence while building. The rest were written down before the detector.
 
 | Bet | Why | What happened |
 |---|---|---|
-| **Look for groups, not single orders** | Spoofers layer several orders and pull them together | Held up. The strongest signals are about the orders placed and pulled alongside |
+| **Look for groups, not single orders** | Spoofers layer several orders and pull them together | Partly held up. The strongest signals are about the orders placed and pulled alongside, but the model built on neighbours' scores lost on its own and only helped in the blend |
 | **Use what happened afterwards** | Surveillance runs after the close, so the whole life of an order is fair evidence | Kept. The cost is that Sonar does not run live |
-| **Use relative measures only** | Raw sizes and prices do not carry over to another stock | Kept. Giving a bigger model the absolute sizes and counts did not help |
+| **No raw sizes or prices** | They do not carry over to another stock | Kept. A bigger model that was also given absolute sizes and counts scored lower on the public test, though that run changed more than one thing |
 | **Test on stocks the model never saw** | Splitting by order would let the model see the same day twice and flatter the score | Kept. It exposed LLOY as our weak spot |
-| **Keep the language model out of the scoring** | Over 100,000 orders a day need a fast, repeatable score | Kept. Claude only reads unclear cases, and only advises |
+| **Keep the language model out of the scoring** | Tens of thousands of orders a day, up to about 134,000, need a fast and repeatable score that a compliance officer can follow | Kept. Claude only reads unclear cases, and only advises |
 | **Show a checkable confidence, not the raw score** | A model that says 0.98 is not right 98% of the time | Held up. The top case scores about 0.98, but 76 of the 100 most similar past cases were real |
 | **Show our mistakes** | An analyst needs to know how the tool fails | The first case on the page is a false alarm, and we include a miss |
 
@@ -45,17 +45,17 @@ These were our bets before writing the detector, and how each one turned out.
 | Step | What it does | Done by |
 |---|---|---|
 | 1. Measure | 71 measurements per order: size, distance from the best price, lifetime, fills, trades on the other side, and which orders came and went with it | Code |
-| 2. Score | One set of models sees the order alone. A second also sees how its neighbours scored. We average the two as log odds | Trained models |
+| 2. Score | One set of models scores each order from its 71 measurements. A second also sees how its neighbours scored. We average the two as log odds | Trained models |
 | 3. Group | Orders placed and withdrawn together become one case, ranked by its highest scoring order | Code |
 | 4. Check the odds | Of the 100 past cases with the closest scores, how many were spoofing, with a 95% Wilson interval. Those cases come from other days, scored by a model that never saw their stock | Code |
-| 5. Second opinion | For cases the confidence cannot settle, Claude reads the computed facts and gives a verdict with a reason. Code checks each number it quotes | Claude, optional |
+| 5. Second opinion | For cases the confidence cannot settle, Claude reads the computed facts and gives a verdict with a reason. Code checks that each number it quotes appears in those facts, and flags the reason if one does not | Claude, optional |
 | 6. Decide | Confirm or dismiss | The analyst |
 
 The models are scikit-learn `HistGradientBoostingClassifier`, a form of gradient boosted trees. Each one trains on every spoof and a sample of ordinary orders. The first set then gets a second round that adds its own worst false alarms.
 
-Claude never changes a score or a rank. `predict` does not use it and needs no network.
+Claude never changes a score or a rank. `predict` does not use it and needs no network. The number check has a limit: it confirms a number appears in the facts, not that it is attached to the right one. Two of the ten reasons on the page are flagged.
 
-**The page and the final score use different versions.** The cases, confidence figures and charts on the page use the first set of models only. The 0.628 and 0.636 come from the blend.
+**The page and the final score use different versions.** The cases, confidence figures and charts on the page use the order model alone, as scored in the unseen stock test. The 0.628 and 0.636 come from the blend.
 
 ## What we tested
 
@@ -67,11 +67,13 @@ Five folds, one per stock, so every order is scored by a model that never saw th
 |---|---|---|---|---|
 | Simple rule | 80 | 0.033 | 0.006 | Our starting point |
 | **Order model** | 80 | **0.548** | 0.401 (LLOY) | **Kept** |
-| Order model plus six new signals | 80 | 0.538 | not recorded | Rejected |
+| Order model plus six new signals | 80 | 0.538 | about 0.35 (LLOY) | Rejected |
 | Order model | 30 | 0.490 | 0.148 (LLOY) | Replaced by the 80 day version |
 | Neighbour model alone | 30 | 0.469 | 0.020 (LLOY) | Not used alone |
 
 More data helped most where we were weakest: LLOY went from 0.148 to 0.401. The 30 and 80 day rows are measured on different sets of days, so compare them loosely.
+
+**These scores move with the random seed.** The order model's 0.548 is one seed. A second seed scored 0.524 on the same test, so treat differences of a few hundredths with care. The shipped version averages three seeds to steady it.
 
 On stocks it had seen but days it had not, the order model scored 0.618.
 
@@ -98,7 +100,15 @@ The idea was that a spoof runs away when the price comes towards it, tilts the b
 | Tilted the book their way | 57% | 24% |
 | Pulled unfilled just after trading on the other side | 50% | 35% |
 
-Tilt does separate the two groups, but the model already sees the book before and after each order. Adding all six signals gave 0.538 against 0.548 on unseen stocks, better on only 37 of 80 days, and 0.616 against 0.618 on known stocks. The gaps are small enough to be partly chance. There was no gain, so we left them out. Code: [`build/experiments/flee_features.py`](build/experiments/flee_features.py).
+Tilt does separate the two groups, but the model already sees the book before and after each order. Here is what adding all six did:
+
+| Test | Without | With | Days better |
+|---|---|---|---|
+| Unseen stocks, first seed | 0.548 | 0.538 | 37 of 80 |
+| Unseen stocks, second seed | 0.524 | 0.538 | 51 of 80 |
+| Known stocks, unseen days | 0.618 | 0.616 | 39 of 80 |
+
+The two seeds disagree, so we found no reliable gain and left the signals out. More seeds would be needed to settle it. Code: [`build/experiments/flee_features.py`](build/experiments/flee_features.py).
 
 ### Is the confidence honest?
 
@@ -117,20 +127,21 @@ On 24 uncertain cases from other days, where we knew the answer:
 | First version | 12 | 3 | 9 |
 | Rewritten in plainer words, used on the page | 10 | 5 | 9 |
 
-That is too few cases to prove much. It is why Claude advises and never decides.
+That is too few cases to prove much. Only 9 of the 24 were spoofs, so saying "not a spoof" every time would have been right 15 times. It is why Claude advises and never decides.
 
 ## Mistakes we found and fixed
 
-- **Answers leaked into case building.** An early version used the labels when grouping orders. Labels now only pick which miss to show.
 - **A misleading size figure.** One percentile made ordinary orders look extreme, so we removed it.
 - **Two price levels shown as one.** Measuring from the middle of the spread caused a rounding clash. Distances now count from the best price.
-- **We nearly shipped the wrong blend.** We switched to the four way average before its score came back. It scored lower, so we switched back.
+- **We briefly shipped the wrong blend.** We switched to the four way average, which scored 0.617, although the two way blend had already scored 0.628. We switched back before the private submission.
+
+**Where the true labels touch the page:** they set how many alerts the simple rule may raise, they pick which miss and which low ranked alert to show, and they supply the answers. They never decide which orders the model groups or how a case is ranked.
 
 ## What it cannot do
 
 - **It does not run live.** It uses what happened after each order. Most signals are known soon after a cancel, so near live alerts look possible, but we have not built or tested them.
 - **It has only seen simulated data.** It has not been tried on a real market.
-- **It misses things.** On the day we show, 8 of the top 10 cases contain a real spoof. Two are false alarms, and one real spoof sits at rank 522 of 532: a single order that was filled, not pulled.
+- **It misses things.** On the day we show, 8 of the top 10 cases contain a real spoof. Two are false alarms, and one real spoof sits at rank 522 of 532: a single order that was filled, not pulled. The ten cases hold 51 of the day's 130 spoof orders. Another 21 cases with a real spoof rank below tenth, and 34 spoof orders are in no case at all.
 - **It cannot prove intent.** It gives an investigator a ranked case with evidence.
 - **It is behind the organisers' baseline** on the public test, 0.628 against 0.791.
 
@@ -156,11 +167,13 @@ To retrain, put Simudyne's `train/` and `public_test/` folders in `build/data/`,
 ```
 cd build
 uv run python -m detector.train              # order model and the unseen stock test
-uv run python -m detector.train --campaign   # also tests the neighbour model
+uv run python -m detector.blend              # adds the neighbour models, which gives the version we submitted
 uv run python -m detector.cases              # rebuilds the page
 ```
 
-`build/detector/blend.py` trains the neighbour models and averages the two.
+Retraining replaces the included model. Add `--campaign` to the first command to measure the neighbour model on its own.
+
+The scripts in `build/experiments/` are a record of what we ran. `flee_features.py` runs after training with `PYTHONPATH=. uv run python experiments/flee_features.py`. `bigger_model.py` relies on working files that are not included, so it will not run as it is.
 
 | Folder | What is in it |
 |---|---|
@@ -170,4 +183,4 @@ uv run python -m detector.cases              # rebuilds the page
 
 ## Credits
 
-Data: Simudyne Pulse. The review page contains short order book extracts from that simulated data. Libraries: polars, numpy, scikit-learn, joblib. Built with Claude Code, using Claude Opus 5.5 and Claude Fable 5.2.
+Data: Simudyne Pulse. The review page contains short order book extracts from that simulated data. Libraries: polars, numpy, scipy, scikit-learn, joblib. Built with Claude Code, using Claude Opus 5.5 and Claude Fable 5.2.

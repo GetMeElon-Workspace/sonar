@@ -86,7 +86,7 @@ def report(name, files, symbols, y, s):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--days", type=int)
-    p.add_argument("--campaign", action="store_true", help="also try step C, which lost to B on unseen instruments")
+    p.add_argument("--campaign", action="store_true", help="also measure step C, the neighbour model on its own")
     a = p.parse_args()
     t0 = time.time()
     files = pl.read_parquet(DATA / "train" / "files.parquet").select("file_id", "symbol")
@@ -123,17 +123,13 @@ def main():
         for tr, te in GroupKFold(min(5, len(set(sym)))).split(X, y, sym):
             oof_c[te] = stacked(tr, te)
         res["C_campaign"] = report("C campaign, unseen instruments", fid, sym, y, oof_c)
-        if res["C_campaign"]["mean_ap"] > res["B_model"]["mean_ap"]:
-            res["shipped"], oof = "C", oof_c
     x.select("file_id", "order_id", "label", "episode_id").with_columns(pl.Series("score", oof)).write_parquet(OUT / "oof.parquet")
     (OUT / "metrics.json").write_text(json.dumps(res, indent=1))
-    every = np.arange(len(y))
-    pack = {"stack": stacked(every, None)} if res["shipped"] == "C" else {"models": [fit(X, y, s) for s in (0, 1, 2)]}
-    joblib.dump({"cols": cols, **pack}, MODEL, compress=3)
+    joblib.dump({"cols": cols, "models": [fit(X, y, s) for s in (0, 1, 2)]}, MODEL, compress=3)
     print("model saved", flush=True)
     known = np.zeros(len(y))
     for tr, te in GroupKFold(4).split(X, y, fid):
-        known[te] = stacked(tr, te) if res["shipped"] == "C" else fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
+        known[te] = fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
     res["shipped_known_stocks_new_days"] = report(f"{res['shipped']} on known stocks, unseen days", fid, sym, y, known)
     res["seconds"] = round(time.time() - t0)
     (OUT / "metrics.json").write_text(json.dumps(res, indent=1))

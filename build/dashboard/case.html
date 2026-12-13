@@ -184,7 +184,7 @@ function start(meta, all) {
   const byRank = meta.show ? all.slice() : [...all].sort((a, b) => a.rank - b.rank);
   const top = byRank.filter(c => c.rank <= 10), rest = byRank.filter(c => c.rank > 10);
   const cases = [...top, ...rest], END = cases.length;
-  const ROLE = {miss: "One we missed", decoy_low: "A decoy we ranked low"};
+  const ROLE = {miss: "One we missed", decoy_low: "A rule alert we ranked low"};
   const extraName = c => ROLE[c.demo_role] || "Rank " + num(c.rank);
   const state = cases.map(() => ({step: 1, call: null}));
   let cur = -1, timer = null, frame = 0, draw = null, goodOpen = false;
@@ -273,7 +273,7 @@ function start(meta, all) {
       const mid = el("div", "spread"), now = x.trades.filter(t => t.i === frame);
       for (const [g, cls] of [[now.filter(t => t.opp), "hit"], [now.filter(t => !t.opp), "hit same"]]) if (g.length)
         mid.append(el("span", cls, `${g[0].side.toUpperCase()} trade, ${num(g.reduce((s, t) => s + t.size, 0))} at ${signed(g[0].ticks)} ticks`));
-      if (!now.length) mid.append(split ? "Orange has its own, larger scale. Blue and purple show the whole book." : "Ticks from the mid price at the start of the case");
+      if (!now.length) mid.append(split ? "Orange has its own, larger scale. Blue and purple show the whole book." : "Ticks from the best bid at the start of the case");
       ladder.replaceChildren(...side("ask"), mid, ...side("bid"));
       note.textContent = has(f.note) ? f.note : "Book update";
       clock.textContent = (f.t_ms < 0 ? "−" + ms(-f.t_ms) : "+" + ms(f.t_ms)) + `, frame ${frame + 1} of ${c.frames.length}`;
