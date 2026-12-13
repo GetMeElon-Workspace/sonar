@@ -33,7 +33,7 @@ Five folds, split by instrument, so each order is scored by a model that never s
 
 Second reader: on 24 uncertain cases from other days it was right on 10, wrong on 5 and unsure on 9 (an earlier prompt got 12, 3 and 9). Too few to prove much, which is why it only advises. On the day shown, 8 of the top 10 cases held a real spoof order.
 
-The shipped `predict` averages this model with the neighbour model below (`build/detector/blend.py`). It scored 0.628 on the public leaderboard, where the single model scored 0.609. We picked it on that leaderboard, so treat the gain as optimistic. The table and the page use the single model.
+The shipped `predict` averages this model with the neighbour model below (`build/detector/blend.py`). It scored 0.628 on the public leaderboard and 0.636 on the private test, our only submission there, where the single model scored 0.609. We picked it on that leaderboard, so treat the gain as optimistic. The table and the page use the single model.
 
 We also tried a second model that sees the scores of neighbouring orders. On 30 days it scored 0.469 against 0.490 for the simpler model on unseen stocks, so it is not used alone, only in the blend. `python -m detector.train --campaign` runs it again.
 

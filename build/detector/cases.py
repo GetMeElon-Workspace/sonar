@@ -249,8 +249,11 @@ def main():
     real = [c for c in d["cases"] if c["rank"] <= 10 and c["truth"] and c["features"]["opp_traded_volume"]["v"] and (c["agent"] or {}).get("numbers_ok")]
     real.sort(key=lambda c: c["features"]["ms_trade_to_cancel"]["v"] or 1e9)
     short = real[:1] + [c for r in ("false_alarm", "miss") for c in d["cases"] if c["demo_role"] == r]
+    sent = OUT / "private_result.json"
+    final = {"score": json.loads(sent.read_text())["score"], "line": "First on the private leaderboard at 12:19",
+             "why": ["We look for groups of orders that vanish together, not single big orders.", "We blend two models: the order alone, and the order with its neighbours.", "We show how often we are right, and a person decides."]} if sent.exists() else None
     if (DASH / "case.html").exists():
-        t = json.dumps({"meta": {**d["meta"], "show": True}, "cases": short}, separators=(",", ":"))
+        t = json.dumps({"meta": {**d["meta"], "show": True, "private": final}, "cases": short}, separators=(",", ":"))
         (DASH / "show.html").write_text((DASH / "case.html").read_text().replace("/*CASES_JSON*/", t.replace("</", "<\\/"), 1))
     print({k: v for k, v in d["meta"].items() if k != "evidence"}, f"{len(text) / 1024:.0f} KB")
     if a.show:

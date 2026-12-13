@@ -144,6 +144,19 @@ let DATA = null;
 try { DATA = JSON.parse($("cases").textContent); } catch (e) { /* placeholder not filled */ }
 if (!DATA || !Array.isArray(DATA.cases) || !DATA.cases.length) $("main").textContent = "No case data in this page. Run cases.py to fill the template.";
 else start(DATA.meta || {}, DATA.cases);
+// Last screen of the talk: the private test score, shown above the result.
+if (DATA && DATA.meta && DATA.meta.private) new MutationObserver(() => {
+  const on = [...document.querySelectorAll("#dots [aria-current]")].some(x => /Result/.test(x.textContent)), old = $("final");
+  if (!on) { if (old) old.remove(); return; }
+  if (old) return;
+  const p = DATA.meta.private, d = document.createElement("section"); d.id = "final"; d.style.cssText = "margin:0 0 40px";
+  const add = (t, css) => { const x = document.createElement("div"); x.textContent = t; x.style.cssText = css; d.append(x); };
+  add(p.score.toFixed(3), "font-size:150px;font-weight:800;line-height:1;letter-spacing:-.04em;color:#c2410c");
+  add(p.line, "font-size:30px;font-weight:700;margin-top:8px");
+  add("Average precision over 25 days nobody had seen. 1 is perfect. Picking at random scores about 0.001.", "font-size:18px;margin-top:8px");
+  for (const t of p.why) add(t, "font-size:21px;margin-top:14px");
+  $("main").prepend(d); scrollTo(0, 0);
+}).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current"]});
 
 function start(meta, all) {
   const has = v => v !== null && v !== undefined && v !== "" && !Number.isNaN(v);
