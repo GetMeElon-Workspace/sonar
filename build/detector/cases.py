@@ -7,11 +7,12 @@ import argparse
 import json
 from datetime import datetime, timezone
 
+import joblib
 import numpy as np
 import polars as pl
 
 from .features import rule_score
-from .train import DATA, FEATS, OUT, ROOT
+from .train import DATA, FEATS, MODEL, OUT, ROOT
 
 DASH = ROOT / "dashboard"
 TOP_ORDERS = 400  # orders per day worth grouping; a day holds roughly 80 spoofs
@@ -250,8 +251,13 @@ def main():
     real.sort(key=lambda c: c["features"]["ms_trade_to_cancel"]["v"] or 1e9)
     short = real[:1] + [c for r in ("false_alarm", "miss") for c in d["cases"] if c["demo_role"] == r]
     sent = OUT / "private_result.json"
-    final = {"score": json.loads(sent.read_text())["score"], "line": "First on the private leaderboard at 12:19",
-             "why": ["We look for groups of orders that vanish together, not single big orders.", "We blend two models: the order alone, and the order with its neighbours.", "We show how often we are right, and a person decides."]} if sent.exists() else None
+    n_signals = len(joblib.load(MODEL)["cols"])
+    final = {"score": json.loads(sent.read_text())["score"], "line": "First on the private leaderboard, checked at 13:05",
+             "note": "The score uses both models. The cases shown here use the first model only.",
+             "how": [["1. Measure", f"{n_signals} measurements per order: size, distance from the best price, how long it lasted, what vanished with it."],
+                     ["2. Score twice", "One model sees the order alone. The other also sees how its neighbours scored."],
+                     ["3. Blend and rank", "We average the two into one score, then rank every order in the day."],
+                     ["4. Check the odds", "For each case: of the 100 past cases with the closest scores, how many were spoofing?"]]} if sent.exists() else None
     if (DASH / "case.html").exists():
         t = json.dumps({"meta": {**d["meta"], "show": True, "private": final}, "cases": short}, separators=(",", ":"))
         (DASH / "show.html").write_text((DASH / "case.html").read_text().replace("/*CASES_JSON*/", t.replace("</", "<\\/"), 1))

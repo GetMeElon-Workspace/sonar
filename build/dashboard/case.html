@@ -146,15 +146,23 @@ if (!DATA || !Array.isArray(DATA.cases) || !DATA.cases.length) $("main").textCon
 else start(DATA.meta || {}, DATA.cases);
 // Last screen of the talk: the private test score, shown above the result.
 if (DATA && DATA.meta && DATA.meta.private) new MutationObserver(() => {
-  const on = [...document.querySelectorAll("#dots [aria-current]")].some(x => /Result/.test(x.textContent)), old = $("final");
+  const on = [...document.querySelectorAll("#dots [aria-current=true]")].some(x => /Result/.test(x.textContent)), old = $("final");
   if (!on) { if (old) old.remove(); return; }
   if (old) return;
   const p = DATA.meta.private, d = document.createElement("section"); d.id = "final"; d.style.cssText = "margin:0 0 40px";
   const add = (t, css) => { const x = document.createElement("div"); x.textContent = t; x.style.cssText = css; d.append(x); };
-  add(p.score.toFixed(3), "font-size:150px;font-weight:800;line-height:1;letter-spacing:-.04em;color:#c2410c");
+  add(p.score.toFixed(3), "font-size:130px;font-weight:800;line-height:1;letter-spacing:-.04em;color:#c2410c");
   add(p.line, "font-size:30px;font-weight:700;margin-top:8px");
-  add("Average precision over 25 days nobody had seen. 1 is perfect. Picking at random scores about 0.001.", "font-size:18px;margin-top:8px");
-  for (const t of p.why) add(t, "font-size:21px;margin-top:14px");
+  add("We rank every order in a day. The more real spoofs near the top, the higher the score. 1 is perfect, random is about 0.001. This is the average over 25 unseen days.", "font-size:18px;margin-top:8px");
+  add("How we score", "font-size:26px;font-weight:700;margin-top:26px");
+  const row = document.createElement("div"); row.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin-top:12px";
+  for (const [h, t] of p.how) {
+    const c = document.createElement("div"), b = document.createElement("div"), x = document.createElement("div");
+    c.style.cssText = "border-top:3px solid #c2410c;padding-top:10px"; b.style.cssText = "font-size:20px;font-weight:700;line-height:1.2"; x.style.cssText = "font-size:16px;line-height:1.4;margin-top:6px";
+    b.textContent = h; x.textContent = t; c.append(b, x); row.append(c);
+  }
+  d.append(row);
+  add(p.note, "font-size:15px;margin-top:16px;color:var(--mute)");
   $("main").prepend(d); scrollTo(0, 0);
 }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["aria-current"]});
 
