@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>One case at a time</title>
+<style>
+:root{--bg:#f8f7f4;--ink:#1a232b;--mute:#57636e;--line:#d8d6cf;--bid:#4f86b5;--ask:#8d84a6;--ask2:#b9b2cb;--own:#f57c00}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(760px,100% - 32px);margin:0 auto;padding:26px 0 90px}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:1px solid #87919a;border-radius:6px;padding:9px 20px}
+button:hover{background:#eceae3}
+button.main{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button.main:hover{background:#35434f}
+:focus-visible{outline:3px solid #1f5fa8;outline-offset:2px}
+kbd{font:600 12px ui-monospace,Menlo,monospace;border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-left:8px}
+.go{margin-top:18px;display:flex;gap:12px;align-items:center}
+.fixture{position:fixed;top:12px;right:14px;background:#7a1f3d;color:#fff;font-weight:700;font-size:13px;padding:4px 9px;border-radius:4px;z-index:3}
+.quiet{color:var(--mute)}
+section{scroll-margin-top:18px}
+section+section{margin-top:20px}
+
+.open{padding-top:21vh}
+.open h1{font-size:50px;line-height:1.15;font-weight:650;letter-spacing:-.02em;text-wrap:balance}
+.open .go{margin-top:38px}
+
+.claim .pos{color:var(--mute);font-size:16px}
+.claim h1{font-size:42px;line-height:1.15;font-weight:650;letter-spacing:-.02em;margin-top:8px;text-wrap:balance}
+.conf{margin-top:38px;display:grid;grid-template-columns:auto 1fr;gap:0 20px;align-items:center}
+.conf strong{font-size:92px;line-height:1;font-weight:650;letter-spacing:-.04em}
+.conf span{font-size:25px;line-height:1.25;max-width:15em}
+.conf small{grid-column:1/-1;font-size:17px;color:var(--mute);margin-top:12px}
+.claim:not(.past){padding-top:9vh}
+.claim.past h1{font-size:21px;letter-spacing:0;margin-top:1px;color:var(--mute);font-weight:600}
+.claim.past .conf{margin-top:2px;display:block;color:var(--mute);line-height:1.35}
+.claim.past .conf *{font-size:16px;letter-spacing:0;line-height:inherit;display:inline;margin:0}
+
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.phase{border:2px solid var(--line);border-radius:6px;padding:4px 11px 5px;color:var(--mute);min-width:0;white-space:nowrap}
+.phase b{display:block;font-size:22px;line-height:1.2}.phase span{font-size:14px}
+.phase.on{color:var(--ink)}
+.p1.on{background:var(--own);border-color:var(--own)}
+.p2.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.p3.on{border:2px dashed var(--own);background:#fff}
+.ladder{margin-top:8px;height:332px;display:flex;flex-direction:column}
+.lv{flex:1;min-height:0;display:grid;grid-template-columns:36px 40px minmax(0,1fr) 74px;align-items:center;gap:8px;font-size:12.5px;line-height:1}
+.lv .s{font-weight:700}.lv .p,.lv .q{text-align:right;color:var(--mute)}
+.lv .track{height:calc(100% - 3px);position:relative}
+.lv .track i{position:absolute;top:0;bottom:0}
+.lv .rest{background:var(--bid)}
+.lv.ask .rest{background:repeating-linear-gradient(135deg,var(--ask) 0 4px,var(--ask2) 4px 8px)}
+.lv .own{background:var(--own)}
+.lv .gone{border:2px dashed var(--own);background:#fff}
+.lv .more{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-weight:700;background:#fff;padding:0 3px}
+.lv.mine .p,.lv.mine .q{color:var(--ink);font-weight:700}
+.spread{flex:none;height:26px;margin:2px 0;display:flex;align-items:center;gap:10px;border:solid #a9b0b5;border-width:1px 0;padding-left:92px;color:var(--mute);font-size:13px;white-space:nowrap}
+.hit{background:var(--ink);color:#fff;font-weight:700;font-size:15px;line-height:1.35;padding:1px 12px;border-radius:11px}
+.hit.same{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+.note{display:flex;gap:14px;font-size:15px;margin-top:6px;white-space:nowrap}
+.note b{overflow:hidden;text-overflow:ellipsis}.note span{margin-left:auto;color:var(--mute)}
+.line{display:flex;height:40px;margin-top:4px;border-bottom:1px solid #87919a;cursor:pointer;touch-action:none}
+.line .t{flex:1;position:relative;border-left:1px solid #e2e0d9}
+.line .t i{position:absolute;left:0;right:0;bottom:0;background:var(--own)}
+.line .t u{position:absolute;top:1px;left:50%;width:9px;height:9px;margin-left:-5px;border-radius:50%;background:var(--ink);border:1px solid var(--ink)}
+.line .t u.same{background:#fff}
+.line .t.now{background:#d5dbe0;box-shadow:inset 0 0 0 2px var(--ink);z-index:1}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:7px;white-space:nowrap}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:5px}
+.replay .go{margin-top:12px}
+
+.why{display:grid;grid-template-columns:1.12fr 1fr;gap:34px;border-top:2px solid var(--ink);padding-top:16px}
+.why h2{font-size:22px;line-height:1.2}
+.why .sub{color:var(--mute);font-size:15px;margin-bottom:8px}
+.why h3{font-size:14px;color:var(--mute);font-weight:600;margin:12px 0 2px}
+details{border-bottom:1px solid var(--line);padding:7px 0;font-size:16px;line-height:1.38}
+summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:20px 1fr 14px;gap:6px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"\2713";font-weight:700}
+summary::after{content:"+";color:var(--mute);font-weight:600}
+details[open] summary::after{content:"\2212"}
+.math{margin:6px 0 2px 26px;font-size:14px;color:var(--mute)}
+.math table{font-size:13px;margin-top:4px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:right;padding:3px 4px;border-top:1px solid var(--line);white-space:nowrap}
+th{border:0;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+.soft{border-left:3px solid #87919a;padding-left:20px}
+.soft p{font-size:16px;margin-top:4px}
+.soft .v{font-size:23px;font-weight:650;line-height:1.25}
+.chk{font-size:15px!important;color:var(--mute)}
+.chk.bad{color:#8c1d1d;font-weight:650}
+
+.call{border-top:1px solid var(--line);padding-top:16px}
+.call h2{font-size:24px;line-height:1.25}
+.end{padding-top:13vh}
+.end .calm{font-size:20px;margin-top:14px}
+.link{border:0;padding:0;text-decoration:underline;text-underline-offset:4px;background:none!important}
+.good h2{font-size:22px;margin:22px 0 6px}
+.good table{font-size:16px}.good td{padding:6px}
+.good p{font-size:15px;color:var(--mute);margin-bottom:6px}
+
+nav{position:fixed;left:0;right:0;bottom:0;height:44px;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:4px;z-index:2}
+nav button{border:0;padding:8px 6px;font-size:13.5px;color:var(--mute);display:flex;align-items:center;gap:6px;white-space:nowrap}
+nav i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--mute)}
+nav .done i{background:var(--mute)}
+nav [aria-current=true]{color:var(--ink);font-weight:650}
+nav [aria-current=true] i{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="fixture" id="fixture" hidden>FIXTURE DATA</div>
+<main id="main"></main>
+<nav id="dots" aria-label="Cases" hidden></nav>
+<script id="cases" type="application/json">/*CASES_JSON*/</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let DATA = null;
+try { DATA = JSON.parse($("cases").textContent); } catch (e) { /* placeholder not filled */ }
+if (!DATA || !Array.isArray(DATA.cases) || !DATA.cases.length) $("main").textContent = "No case data in this page. Run cases.py to fill the template.";
+else start(DATA.meta || {}, DATA.cases);
+
+function start(meta, all) {
+  const has = v => v !== null && v !== undefined && v !== "" && !Number.isNaN(v);
+  const num = (v, dp) => has(v) ? Number(v).toLocaleString("en-GB", {maximumFractionDigits: dp ?? 0}) : "n/a";
+  const fix = (v, dp) => has(v) ? Number(v).toFixed(dp) : "n/a";
+  const big = v => v >= 1e6 ? num(v / 1e6, 2) + "m" : num(v);
+  const share = v => num(v * 100, v * 100 < 10 ? 1 : 0) + "%";
+  const plural = (n, w, dp) => num(n, dp) + " " + w + (n === 1 ? "" : "s");
+  const signed = v => has(v) ? (v > 0 ? "+" : "") + num(v, 1) : "n/a";
+  const ms = v => !has(v) ? "n/a" : v >= 1000 ? num(v / 1000, 1) + " s" : num(v) + " ms";
+  // Every string from the data becomes a text node, never HTML.
+  const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(has)); return n; };
+  const btn = (label, key, fn, cls) => { const b = el("button", cls, label); if (key) b.append(el("kbd", "", key)); b.onclick = () => { b.blur(); fn(); }; return b; };
+  const table = (head, rows) => el("table", "", el("tr", "", ...head.map(h => el("th", "", h))), ...rows.map(r => el("tr", "", ...r.map(x => el("td", "", x)))));
+  const other = s => s === "buy" ? "sell" : "buy";
+
+  const byRank = [...all].sort((a, b) => a.rank - b.rank);
+  const top = byRank.filter(c => c.rank <= 10), rest = byRank.filter(c => c.rank > 10);
+  const cases = [...top, ...rest], END = cases.length;
+  const ROLE = {miss: "One we missed", decoy_low: "A decoy we ranked low"};
+  const extraName = c => ROLE[c.demo_role] || "Rank " + num(c.rank);
+  const state = cases.map(() => ({step: 1, call: null}));
+  let cur = -1, timer = null, frame = 0, draw = null, goodOpen = false;
+  $("fixture").hidden = meta.fixture !== true;
+
+  /* ---------- replay facts, same method as template.html ---------- */
+  const factsOf = c => {
+    const own = c.side === "buy" ? "bid" : "ask", frames = c.frames, n = frames.length, used = new Set();
+    const at = t => { const i = frames.findIndex(f => f.t_ms >= t); return i < 0 ? n - 1 : i; };
+    const trades = c.trades.map(t => {
+      let i = frames.findIndex((f, k) => f.event === "trade" && f.t_ms === t.t_ms && !used.has(k));
+      if (i < 0) i = at(t.t_ms); else used.add(i);
+      return {...t, i, opp: t.side === other(c.side)};
+    });
+    const byEvent = (ev, times) => { const idx = frames.flatMap((f, i) => f.event === ev ? [i] : []); return idx.length === times.length ? idx : times.map(at); };
+    const pulledOrders = c.orders.filter(o => o.end === "cancel" && has(o.t_end_ms));
+    const peak = []; let run = {};
+    frames.forEach(f => { run = {...run}; f[own].forEach(l => { if (l[2] > 0) run[l[0]] = Math.max(run[l[0]] || 0, l[2]); }); peak.push(run); });
+    const sizes = frames.flatMap(f => [...f.bid, ...f.ask].map(l => l[1])).sort((a, b) => a - b);
+    const ownMax = Math.max(0, ...frames.flatMap(f => f[own].filter(l => l[2] > 0).map(l => l[1])));
+    const ownSize = frames.map(f => f[own].reduce((s, l) => s + (l[2] || 0), 0));
+    return {own, trades, peak, pulledOrders, ownSize, ownTop: Math.max(1, ...ownSize),
+      placed: byEvent("place", c.orders.map(o => o.t_place_ms)), pulled: byEvent("cancel", pulledOrders.map(o => o.t_end_ms)),
+      scale: Math.max(ownMax, sizes[Math.floor(sizes.length * .97)] || 0, 1) * 1.04};
+  };
+
+  function replaySection(c) {
+    const x = factsOf(c), n = c.orders.length;
+    const phases = ["p1", "p2", "p3"].map(p => el("div", "phase " + p, el("b"), el("span")));
+    const ladder = el("div", "ladder"), note = el("b"), clock = el("span"), line = el("div", "line");
+    line.append(...c.frames.map((f, i) => {
+      const bar = el("i"), t = el("div", "t", bar), hit = x.trades.filter(q => q.i === i);
+      bar.style.height = x.ownSize[i] / x.ownTop * 26 + "px";
+      if (hit.length) t.append(el("u", hit.some(q => q.opp) ? "" : "same"));
+      return t;
+    }));
+    const seek = e => { const b = line.getBoundingClientRect(); stop(); frame = Math.max(0, Math.min(c.frames.length - 1, Math.floor((e.clientX - b.left) / b.width * c.frames.length))); draw(); };
+    line.onpointerdown = e => { line.setPointerCapture(e.pointerId); seek(e); };
+    line.onpointermove = e => { if (line.hasPointerCapture(e.pointerId)) seek(e); };
+
+    draw = () => {
+      const f = c.frames[frame], upto = a => a.filter(i => i <= frame).length, gone = upto(x.pulled), size = x.ownSize[frame];
+      const opp = x.trades.filter(t => t.opp && t.i <= frame), vol = opp.reduce((s, t) => s + t.size, 0);
+      [[size > 0, big(size) + " resting", `1. ${c.side === "buy" ? "Buy" : "Sell"} orders, ${upto(x.placed)} of ${n} placed`],
+       [vol > 0, big(vol) + " traded", `2. Other side ${other(c.side)}s, ${plural(opp.length, "trade")}`],
+       [gone > 0, `${gone} of ${n} pulled`, "3. Orders cancelled"]].forEach(([on, a, b], i) => {
+        phases[i].classList.toggle("on", on); phases[i].firstChild.textContent = a; phases[i].lastChild.textContent = b;
+      });
+      const cancelled = {};
+      if (gone) x.pulledOrders.forEach(o => { if (o.t_end_ms <= f.t_ms) cancelled[o.ticks] = (cancelled[o.ticks] || 0) + o.size - (o.filled || 0); });
+      const side = name => {
+        const lv = f[name].map(l => ({tick: l[0], size: l[1], own: l[2] || 0, gone: 0}));
+        if (name === x.own) for (const k of Object.keys(cancelled)) {
+          const t = Number(k), hit = lv.find(l => l.tick === t);
+          const g = Math.min(cancelled[k], Math.max(0, (x.peak[frame][k] || 0) - (hit ? hit.own : 0)));
+          if (g <= 0) continue;
+          if (hit) hit.gone = g; else lv.push({tick: t, size: 0, own: 0, gone: g});
+        }
+        lv.sort((a, b) => name === "bid" ? b.tick - a.tick : a.tick - b.tick);
+        while (lv.length > 10) { let i = lv.length - 1; while (i > 0 && (lv[i].own || lv[i].gone)) i--; lv.splice(i, 1); }
+        while (lv.length < 10) lv.push(null);
+        const pc = v => Math.max(0, Math.min(100, v / x.scale * 100));
+        const bar = (cls, from, w) => { const b = el("i", cls); b.style.left = pc(from) + "%"; b.style.width = Math.max(0, pc(from + w) - pc(from)) + "%"; return b; };
+        const rows = lv.map((l, i) => {
+          const tag = el("span", "s", i ? "" : name === "bid" ? "BID" : "ASK");
+          if (!l) return el("div", "lv " + name, tag);
+          const track = el("span", "track", bar("own", 0, l.own), bar("rest", l.own, Math.max(0, l.size - l.own)));
+          if (l.gone) track.append(bar("gone", l.size, l.gone));
+          if (l.size > x.scale) track.append(el("span", "more", "»"));
+          return el("div", "lv " + name + (l.own || l.gone ? " mine" : ""), tag, el("span", "p", signed(l.tick)), track, el("span", "q", num(l.size)));
+        });
+        return name === "ask" ? rows.reverse() : rows;
+      };
+      const mid = el("div", "spread"), now = x.trades.filter(t => t.i === frame);
+      for (const [g, cls] of [[now.filter(t => t.opp), "hit"], [now.filter(t => !t.opp), "hit same"]]) if (g.length)
+        mid.append(el("span", cls, `${g[0].side.toUpperCase()} trade, ${num(g.reduce((s, t) => s + t.size, 0))} at ${signed(g[0].ticks)} ticks`));
+      if (!now.length) mid.append("Ticks from the mid price at the start of the case");
+      ladder.replaceChildren(...side("ask"), mid, ...side("bid"));
+      note.textContent = has(f.note) ? f.note : "Book update";
+      clock.textContent = (f.t_ms < 0 ? "−" + ms(-f.t_ms) : "+" + ms(f.t_ms)) + `, frame ${frame + 1} of ${c.frames.length}`;
+      [...line.children].forEach((t, i) => t.classList.toggle("now", i === frame));
+    };
+    const key = (style, text) => { const i = el("i"); i.style.cssText = style; return el("span", "", i, text); };
+    const s = el("section", "replay", el("div", "phases", ...phases), ladder, el("div", "note", note, clock), line,
+      el("div", "legend", key("background:var(--own)", "flagged orders"), key("border:2px dashed var(--own)", "cancelled"), key("background:var(--bid)", "bids"),
+        key("background:repeating-linear-gradient(135deg,var(--ask) 0 3px,var(--ask2) 3px 6px)", "asks"), key("background:var(--ink);border-radius:50%;width:10px", "other side trade")));
+    draw();
+    return s;
+  }
+  const focus = c => Math.max(0, Math.min(c.frames.length - 1, c.focus_frame || 0));
+  function stop() { clearTimeout(timer); timer = null; }
+  function replay() {
+    const c = cases[cur], end = c.frames.length - 1, gap = Math.min(400, 9000 / c.frames.length);
+    stop(); frame = 0; draw();
+    const tick = () => {
+      if (frame < end) { frame++; draw(); timer = setTimeout(tick, frame < end ? gap : 1500); }
+      else { timer = null; frame = focus(c); draw(); }
+    };
+    timer = setTimeout(tick, gap);
+  }
+
+  /* ---------- words ---------- */
+  function claimText(c) {
+    const n = c.orders.length, k = c.orders.filter(o => o.end === "cancel").length;
+    if (n === 1) return `Someone placed 1 ${c.side} order, ${k ? "then pulled it" : "and did not pull it"}.`;
+    return `Someone placed ${n} ${c.side} orders, ${k === n ? "then pulled all of them" : k ? `then pulled ${k} of them` : "and pulled none of them"}.`;
+  }
+  function claimSection(c, past) {
+    const f = c.confidence, conf = el("div", "conf"), i = cases.indexOf(c);
+    if (f && has(f.pct)) {
+      conf.append(el("strong", "", num(f.pct) + "%"), " ", el("span", "", "of cases that scored like this were spoofing"));
+      if (has(f.k) && has(f.n)) conf.append(past ? ", " : "", el("small", "", `${num(f.k)} of ${num(f.n)} past cases${has(f.lo) && has(f.hi) ? `, 95% range ${num(f.lo)}% to ${num(f.hi)}%` : ""}`));
+    } else conf.append(el("small", "", "No past cases to compare this score with."));
+    return el("section", "claim" + (past ? " past" : ""), el("div", "pos", i < top.length ? `Case ${i + 1} of ${top.length}` : `${extraName(c)}, rank ${num(c.rank)} of ${num(meta.n_cases_day)}`), el("h1", "", claimText(c)), conf);
+  }
+  function facts(c) {
+    const F = c.features || {}, v = k => F[k] ? F[k].v : null, p = k => F[k] ? F[k].pct : null, opp = other(c.side);
+    const rank = (k, what) => has(p(k)) ? `${what}: higher than ${num(p(k), 1)}% of the day.` : null;
+    const pro = [], con = [], os = c.orders, n = os.length, total = os.reduce((s, o) => s + o.size, 0);
+    const add = (to, text, ...math) => to.push([text, math.filter(has)]);
+    const places = os.map(o => o.t_place_ms), span = Math.max(...places) - Math.min(...places), d = v("ticks_from_touch");
+    const where = !has(d) ? "" : d > 0 ? `, ${plural(d, "tick", 1)} from the best price` : d === 0 ? ", at the best price" : `, ${plural(-d, "tick", 1)} better than the best price`;
+    const orders = table(["Placed", "Ended", "Ticks", "Size", "Filled", "End"], os.map(o => [ms(o.t_place_ms), ms(o.t_end_ms), signed(o.ticks), num(o.size), num(o.filled), has(o.end) ? o.end : "n/a"]));
+    add(pro, `${plural(n, c.side + " order")} placed${n > 1 ? ` within ${ms(span)}` : ""}${where}.`,
+      (n > 1 && n < 10 ? os.map(o => num(o.size)).join(" + ") + " = " : "Total size ") + num(total) + ".",
+      has(v("size_share_depth")) ? `Share of visible ${c.side} depth: ${share(v("size_share_depth"))}.` : null, rank("size_share_depth", "Size against depth"));
+    const vol = v("opp_traded_volume");
+    if (vol > 0) {
+      const t = c.trades.filter(t => t.side === opp && t.t_ms >= 0), sum = t.reduce((s, q) => s + q.size, 0);
+      add(pro, `While ${n === 1 ? "it" : "they"} rested, ${num(vol)} traded on the ${opp} side.`,
+        Math.abs(sum - vol) < .5 && t.length > 1 && t.length < 10 ? t.map(q => num(q.size)).join(" + ") + ` = ${num(vol)}.` : `Sum of the ${opp} side trades: ${num(vol)}.`, rank("opp_traded_volume", "Volume"));
+    }
+    const k = os.filter(o => o.end === "cancel").length, gap = v("ms_trade_to_cancel");
+    if (k) add(pro, `${k} of ${n} cancelled${has(v("filled_share")) ? `, ${share(v("filled_share"))} filled` : ""}.${has(gap) ? ` The first cancel came ${ms(gap)} after a trade on the other side.` : ""}`, orders);
+    if (has(v("imbalance_before")) && has(v("imbalance_after")))
+      add(pro, `Book imbalance went from ${fix(v("imbalance_before"), 2)} to ${fix(v("imbalance_after"), 2)}.`,
+        `Change: ${fix(v("imbalance_after") - v("imbalance_before"), 2)}, on a scale from all asks (−1) to all bids (+1).`, has(v("mid_move_ticks")) ? `Mid price move: ${plural(v("mid_move_ticks"), "tick", 1)}.` : null);
+    if (vol === 0) add(con, "No trade on the other side while they rested.", `Sum of the ${opp} side trades: 0.`);
+    if (v("filled_share") > 0 && p("filled_share") > 50) add(con, `${share(v("filled_share"))} of the size was filled, so the orders were at risk.`, `${num(os.reduce((s, o) => s + (o.filled || 0), 0))} filled of ${num(total)}.`, rank("filled_share", "Filled share"));
+    if (has(v("lifetime_ms")) && p("lifetime_ms") > 50) add(con, `Rested ${ms(v("lifetime_ms"))}, longer than ${num(p("lifetime_ms"))}% of cancelled orders today.`, `Typical life of the orders in this case: ${num(v("lifetime_ms"))} ms.`);
+    return {pro, con};
+  }
+  function whySection(c) {
+    const r = facts(c), a = c.agent;
+    const list = items => items.length ? items.map(([t, math]) => {
+      const sum = el("summary", "", el("span", "", t));
+      sum.onclick = e => { if (e.detail) setTimeout(() => sum.blur()); };
+      return el("details", "", sum, el("div", "math", ...math.map(m => typeof m === "string" ? el("div", "", m) : m)));
+    }) : [el("p", "quiet", "Nothing found.")];
+    const soft = el("div", "soft", el("h2", "", "Needs judgement"), el("p", "sub", "opinions, which can be wrong"),
+      el("h3", "", "Model score"), el("div", "v", fix(c.score, 2) + " out of 1"), el("h3", "", "Second reader"));
+    if (a) {
+      soft.append(el("div", "v", {spoof: "Says spoof", not_spoof: "Says not a spoof", unsure: "Unsure"}[a.verdict] || "No verdict"));
+      if (has(a.reason)) soft.append(el("p", "", a.reason));
+      if (has(a.numbers_ok)) soft.append(el("p", "chk" + (a.numbers_ok ? "" : " bad"), a.numbers_ok ? "✓ every number checked against the facts" : "! contains a number we could not verify"));
+      if (has(a.model)) soft.append(el("p", "chk", a.model));
+    } else soft.append(el("p", "", c.lane === "clear" ? "The score is clear enough, no second reader called." : "No second reader result for this case."));
+    return el("section", "why", el("div", "", el("h2", "", "Certain"), el("p", "sub", "computed from the order book"),
+      el("h3", "", "Points to spoofing"), ...list(r.pro), el("h3", "", "Points away from it"), ...list(r.con)), soft);
+  }
+  const truth = t => t === 1 ? "spoof" : t === 0 ? "not a spoof" : "no label";
+  function callSection(c, st) {
+    if (!st.call) return el("section", "call", el("h2", "", "Your call"), el("div", "go", btn("Confirm spoof", "c", () => decide("spoof"), "main"), btn("Dismiss", "d", () => decide("not"))));
+    const said = st.call === "spoof" ? "You confirmed." : "You dismissed.";
+    const match = has(c.truth) ? (c.truth === 1) === (st.call === "spoof") ? " You agree." : " You disagree." : "";
+    return el("section", "call", el("p", "quiet", said + match), el("h2", "", "Simulator says: " + truth(c.truth)),
+      el("div", "go", btn(cur + 1 < END ? "Next case" : "See the result", "space", next, "main")));
+  }
+
+  function goodSection() {
+    const s = el("section", "good"), cal = meta.calibration, ag = meta.agent;
+    const NAMES = {A: "Rule", B: "Order model", C: "Campaign features"}, val = v => has(v) ? fix(v, 2) : "not run";
+    s.append(el("h2", "", "Can you trust the percentage?"));
+    if (cal && (cal.bins || []).length) s.append(el("p", "", [has(cal.cases) ? plural(cal.cases, "past case") : null, has(cal.days) ? plural(cal.days, "day") : null].filter(has).join(", over ") + "."),
+      table(["Score", "Were spoofing", "Share", "95% range"], cal.bins.map(b => [`${fix(b.from, 2)} to ${fix(b.to, 2)}`, `${num(b.k)} of ${num(b.n)}`, b.n > 0 && has(b.k) ? num(b.k / b.n * 100) + "%" : "n/a", has(b.lo) && has(b.hi) ? `${num(b.lo)}% to ${num(b.hi)}%` : "n/a"])));
+    else s.append(el("p", "", "No calibration table in this run."));
+    s.append(el("h2", "", "Does the model beat a rule?"), el("p", "", "Average precision on instruments it never saw, 0 to 1."),
+      table(["Step", "Mean", "Worst fold"], (meta.ablation || []).map(a => [`${a.step}. ${NAMES[a.step] || ""}`, val(a.ap_mean), val(a.ap_worst_fold)])));
+    if (ag && has(ag.reviewed)) s.append(el("h2", "", "The second reader"), el("p", "", `Right on ${num(ag.right)} of ${num(ag.reviewed)} cases, unsure on ${num(ag.unsure)}.`));
+    return s;
+  }
+
+  /* ---------- flow ---------- */
+  function render(scrollTo) {
+    const m = $("main"); draw = null;
+    if (cur < 0) {
+      m.replaceChildren(el("section", "open", el("h1", "", `${num(meta.orders_scored)} orders today. ${num(top.length)} need a person.`), el("div", "go", btn("Start", "space", next, "main"))));
+    } else if (cur === END) {
+      const judged = cases.filter((c, i) => state[i].call && has(c.truth)), ok = judged.filter(c => (c.truth === 1) === (state[cases.indexOf(c)].call === "spoof")).length;
+      m.replaceChildren(el("section", "open end", el("h1", "", judged.length ? `${num(ok)} of your ${plural(judged.length, "call")} matched the simulator.` : "No calls made yet."),
+        el("div", "go", btn("How good is this?", "", () => { goodOpen = !goodOpen; render(goodOpen ? ".good" : null); }, "link"))), ...(goodOpen ? [goodSection()] : []));
+    } else {
+      const c = cases[cur], st = state[cur], kids = [claimSection(c, st.step > 1)];
+      if (st.step === 1) kids[0].append(el("div", "go", btn("Show me", "space", next, "main")));
+      if (st.step >= 2) {
+        const r = replaySection(c);
+        if (st.step === 2) r.append(el("div", "go", btn("How do you know?", "space", next, "main"), btn("Replay", "r", replay)));
+        kids.push(r);
+      }
+      if (st.step >= 3) kids.push(whySection(c), callSection(c, st));
+      m.replaceChildren(...kids);
+    }
+    $("dots").hidden = cur < 0;
+    $("dots").replaceChildren(...cases.map((c, i) => {
+      const b = btn("", "", () => show(i), state[i].call ? "done" : ""), name = i < top.length ? `Case ${i + 1}` : extraName(c);
+      b.append(el("i")); if (i >= top.length) b.append(name);
+      b.setAttribute("aria-label", name + (state[i].call ? ", decided" : "")); b.setAttribute("aria-current", i === cur);
+      return b;
+    }), (() => { const b = btn("Result", "", () => show(END)); b.setAttribute("aria-current", cur === END); return b; })());
+    const target = scrollTo && m.querySelector(scrollTo);
+    if (target) target.scrollIntoView({block: scrollTo === ".call" ? "end" : "start"}); else window.scrollTo({top: 0, behavior: "instant"});
+  }
+  function show(i) {
+    stop(); cur = Math.max(-1, Math.min(END, i));
+    if (cases[cur]) frame = focus(cases[cur]);
+    render();
+  }
+  function next() {
+    if (cur < 0) return show(0);
+    if (cur === END) return;
+    const st = state[cur];
+    if (st.step === 3) { if (st.call) show(cur + 1); return; }
+    stop(); st.step++; frame = focus(cases[cur]);
+    render(st.step === 3 ? ".why" : null);
+    if (st.step === 2) replay();
+  }
+  function decide(call) {
+    const st = cur >= 0 && state[cur];
+    if (!st || st.step < 3 || st.call) return;
+    st.call = call;
+    const s = callSection(cases[cur], st);
+    document.querySelector(".call").replaceWith(s);
+    $("dots").children[cur].classList.add("done");
+    s.scrollIntoView({block: "nearest"});
+  }
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // A control reached with Tab keeps its own Enter and space.
+    if ((k === " " || k === "Enter") && e.target.closest && e.target.closest("button,summary")) return;
+    const act = {" ": next, Enter: next, c: () => decide("spoof"), d: () => decide("not"), ArrowLeft: () => show(cur - 1), ArrowRight: () => show(cur + 1),
+      r: () => { if (draw) { document.querySelector(".replay").scrollIntoView({block: "start"}); replay(); } }}[k];
+    if (!act) return;
+    e.preventDefault(); if (!e.repeat) act();
+  });
+  render();
+}
+</script>
+</body>
+</html>

@@ -132,16 +132,44 @@ def build():
     }
 
 
+def past(k, n):
+    """Share with a 95% Wilson range, as percentages."""
+    z, q = 1.96, k / n
+    mid, half = q + z * z / (2 * n), z * ((q * (1 - q) + z * z / (4 * n)) / n) ** 0.5
+    lo, hi = ((mid + s * half) / (1 + z * z / n) * 100 for s in (-1, 1))
+    return {"k": k, "n": n, "lo": round(max(lo, 0), 1), "hi": round(min(hi, 100), 1)}
+
+
+def add_case_page_fields(data):
+    """Invented values for the fields only case.html reads."""
+    extra = [
+        ((47, 50), "clear", None),
+        ((31, 50), "review", {"verdict": "not_spoof", "numbers_ok": True, "model": "fixture reader",
+                              "reason": "18% of the size was filled, so these orders carried real risk."}),
+        ((3, 60), "review", {"verdict": "unsure", "numbers_ok": False, "model": "fixture reader",
+                             "reason": "They rested 99 s with no trade on the other side."}),
+        (None, None, None),
+    ]
+    for c, (kn, lane, agent) in zip(data["cases"], extra):
+        c["confidence"] = {"pct": round(100 * kn[0] / kn[1], 1), **past(*kn)} if kn else None
+        c["lane"], c["agent"] = lane, agent
+    bins = [(0, 0.2, 3, 60), (0.2, 0.5, 14, 40), (0.5, 0.9, 31, 50), (0.9, 1, 47, 50)]
+    data["meta"]["calibration"] = {"cases": 200, "days": 12,
+                                   "bins": [{"from": a, "to": b, **past(k, n)} for a, b, k, n in bins]}
+    data["meta"]["agent"] = {"model": "fixture reader", "reviewed": 20, "right": 14, "unsure": 3}
+
+
 def main():
     data = build()
+    add_case_page_fields(data)
     for c in data["cases"]:
         assert 15 <= len(c["frames"]) <= 30, (c["case_id"], len(c["frames"]))
     (HERE / "fixture.json").write_text(json.dumps(data, indent=1) + "\n")
-    template = (HERE / "template.html").read_text()
-    assert template.count(PLACEHOLDER) == 1, "template must hold the placeholder exactly once"
-    (HERE / "fixture.html").write_text(
-        template.replace(PLACEHOLDER, json.dumps(data).replace("</", "<\\/")))
-    print("wrote fixture.json and fixture.html,", [len(c["frames"]) for c in data["cases"]], "frames")
+    for source, target in (("template.html", "fixture.html"), ("case.html", "fixture_case.html")):
+        template = (HERE / source).read_text()
+        assert template.count(PLACEHOLDER) == 1, f"{source} must hold the placeholder exactly once"
+        (HERE / target).write_text(template.replace(PLACEHOLDER, json.dumps(data).replace("</", "<\\/")))
+    print("wrote fixture.json, fixture.html and fixture_case.html,", [len(c["frames"]) for c in data["cases"]], "frames")
 
 
 if __name__ == "__main__":

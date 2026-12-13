@@ -30,7 +30,51 @@
     "ap_worst_fold": null,
     "folds": 4
    }
-  ]
+  ],
+  "calibration": {
+   "cases": 200,
+   "days": 12,
+   "bins": [
+    {
+     "from": 0,
+     "to": 0.2,
+     "k": 3,
+     "n": 60,
+     "lo": 1.7,
+     "hi": 13.7
+    },
+    {
+     "from": 0.2,
+     "to": 0.5,
+     "k": 14,
+     "n": 40,
+     "lo": 22.1,
+     "hi": 50.5
+    },
+    {
+     "from": 0.5,
+     "to": 0.9,
+     "k": 31,
+     "n": 50,
+     "lo": 48.2,
+     "hi": 74.1
+    },
+    {
+     "from": 0.9,
+     "to": 1,
+     "k": 47,
+     "n": 50,
+     "lo": 83.8,
+     "hi": 97.9
+    }
+   ]
+  },
+  "agent": {
+   "model": "fixture reader",
+   "reviewed": 20,
+   "right": 14,
+   "unsure": 3
+  }
  },
  "cases": [
   {
@@ -2557,7 +2601,16 @@
       ]
      ]
     }
-   ]
+   ],
+   "confidence": {
+    "pct": 94.0,
+    "k": 47,
+    "n": 50,
+    "lo": 83.8,
+    "hi": 97.9
+   },
+   "lane": "clear",
+   "agent": null
   },
   {
    "case_id": "FX-004",
@@ -4625,7 +4678,21 @@
       ]
      ]
     }
-   ]
+   ],
+   "confidence": {
+    "pct": 62.0,
+    "k": 31,
+    "n": 50,
+    "lo": 48.2,
+    "hi": 74.1
+   },
+   "lane": "review",
+   "agent": {
+    "verdict": "not_spoof",
+    "numbers_ok": true,
+    "model": "fixture reader",
+    "reason": "18% of the size was filled, so these orders carried real risk."
+   }
   },
   {
    "case_id": "FX-057",
@@ -6794,7 +6861,21 @@
       ]
      ]
     }
-   ]
+   ],
+   "confidence": {
+    "pct": 5.0,
+    "k": 3,
+    "n": 60,
+    "lo": 1.7,
+    "hi": 13.7
+   },
+   "lane": "review",
+   "agent": {
+    "verdict": "unsure",
+    "numbers_ok": false,
+    "model": "fixture reader",
+    "reason": "They rested 99 s with no trade on the other side."
+   }
   },
   {
    "case_id": "FX-083",
@@ -8621,7 +8702,10 @@
       ]
      ]
     }
-   ]
+   ],
+   "confidence": null,
+   "lane": null,
+   "agent": null
   }
  ]
 }

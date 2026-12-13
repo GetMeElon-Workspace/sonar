@@ -13,15 +13,18 @@ Offline, CPU only. To rebuild: put the Simudyne `train/` and `public_test/` fold
 |---|---|---|
 | Features | Size, distance from the best price, lifetime, fills, what the other side traded while the order rested, and who else was withdrawn at the same moment. All relative, so nothing depends on the stock | Plain code |
 | Rule A | Large, withdrawn unfilled, other side traded, pulled soon after | Plain code, our baseline |
-| Model B | Gradient boosted trees give each order a probability | The only model |
+| Order model | Gradient boosted trees (scikit-learn `HistGradientBoostingClassifier`) score each order | Trained model |
 | Cases | Orders placed and withdrawn together become one case, ranked by the best order score | Plain code |
-| Reasons | Sentences filled from feature values | Plain code |
+| Confidence | Of the 100 past cases with the closest scores, how many were spoofing, with a 95% Wilson interval. The past cases come from other days, scored by a model that never saw their stock | Plain maths |
+| Second reader | Only for cases the confidence cannot settle. Claude gets the computed facts, never the answer, and gives a verdict and a reason. Code checks that each number it quotes is in the facts | Claude, optional |
 | Confirm or dismiss | | The analyst |
 
-No language model is used in the product. It would be slower, need a network, and could invent a number.
+The second reader never changes a score or a rank. `predict` does not use it and needs no network.
 
 ## How it was tested
-Five folds, split by instrument, so each order is scored by a model that never saw that stock. The metric is the organisers' own: average precision per day, averaged over days. Results are in `build/out/metrics.json` after a run, with the worst instrument beside the mean. The dashboard day is the one with the middle score, not the best.
+Five folds, split by instrument, so each order is scored by a model that never saw that stock. The metric is the organisers' own: average precision per day, averaged over days. Results are in `build/out/metrics.json` after a run, with the worst instrument beside the mean. We also tried a second model that sees the scores of neighbouring orders. On 30 days it scored 0.469 against 0.490 for the simpler model on unseen stocks, so we dropped it. `python -m detector.train --campaign` runs it again.
+
+The day shown on the page is the one with the middle score, not the best.
 
 ## Limits
 - Simulated data only. It has not been tried on a real market.
@@ -29,4 +32,4 @@ Five folds, split by instrument, so each order is scored by a model that never s
 - The spoofs are the organisers' synthetic kind. A new kind may be missed.
 
 ## Credits
-Data: Simudyne Pulse. Libraries: polars, numpy, scikit-learn, joblib. Built during the event with Claude Code (Claude Opus 5.5, Claude Fable 5.2 for the plan and demo design).
+Data: Simudyne Pulse (not included here). Libraries: polars, numpy, scikit-learn, joblib. Built during the event with Claude Code (Claude Opus 5.5, Claude Fable 5.2 for the plan and demo design).

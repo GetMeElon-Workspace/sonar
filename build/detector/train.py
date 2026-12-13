@@ -86,6 +86,7 @@ def report(name, files, symbols, y, s):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--days", type=int)
+    p.add_argument("--campaign", action="store_true", help="also try step C, which lost to B on unseen instruments")
     a = p.parse_args()
     t0 = time.time()
     files = pl.read_parquet(DATA / "train" / "files.parquet").select("file_id", "symbol")
@@ -116,20 +117,24 @@ def main():
         s1 = base.predict_proba(X[te])[:, 1]
         return second.predict_proba(np.hstack([X[te], neighbour_scores(x[te], s1)]))[:, 1]
 
-    oof_c = np.zeros(len(y))
-    for tr, te in GroupKFold(min(5, len(set(sym)))).split(X, y, sym):
-        oof_c[te] = stacked(tr, te)
-    res["C_campaign"] = report("C campaign, unseen instruments", fid, sym, y, oof_c)
-    res["shipped"] = "C" if res["C_campaign"]["mean_ap"] > res["B_model"]["mean_ap"] else "B"
-    oof = oof_c if res["shipped"] == "C" else oof
+    res["shipped"] = "B"
+    if a.campaign:
+        oof_c = np.zeros(len(y))
+        for tr, te in GroupKFold(min(5, len(set(sym)))).split(X, y, sym):
+            oof_c[te] = stacked(tr, te)
+        res["C_campaign"] = report("C campaign, unseen instruments", fid, sym, y, oof_c)
+        if res["C_campaign"]["mean_ap"] > res["B_model"]["mean_ap"]:
+            res["shipped"], oof = "C", oof_c
+    x.select("file_id", "order_id", "label", "episode_id").with_columns(pl.Series("score", oof)).write_parquet(OUT / "oof.parquet")
+    (OUT / "metrics.json").write_text(json.dumps(res, indent=1))
+    every = np.arange(len(y))
+    pack = {"stack": stacked(every, None)} if res["shipped"] == "C" else {"models": [fit(X, y, s) for s in (0, 1, 2)]}
+    joblib.dump({"cols": cols, **pack}, MODEL, compress=3)
+    print("model saved", flush=True)
     known = np.zeros(len(y))
     for tr, te in GroupKFold(4).split(X, y, fid):
         known[te] = stacked(tr, te) if res["shipped"] == "C" else fit(X[tr], y[tr]).predict_proba(X[te])[:, 1]
     res["shipped_known_stocks_new_days"] = report(f"{res['shipped']} on known stocks, unseen days", fid, sym, y, known)
-    x.select("file_id", "order_id", "label", "episode_id").with_columns(pl.Series("score", oof)).write_parquet(OUT / "oof.parquet")
-    every = np.arange(len(y))
-    pack = {"stack": stacked(every, None)} if res["shipped"] == "C" else {"models": [fit(X, y, s) for s in (0, 1, 2)]}
-    joblib.dump({"cols": cols, **pack}, MODEL, compress=3)
     res["seconds"] = round(time.time() - t0)
     (OUT / "metrics.json").write_text(json.dumps(res, indent=1))
     print("done", res["seconds"], "s")
