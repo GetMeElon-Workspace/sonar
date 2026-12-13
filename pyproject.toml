@@ -1,0 +1,27 @@
+[project]
+name = "algosoup-fde"
+version = "0.0.0"
+description = "Spoofing detector and analyst dashboard, Simudyne track, Algosoup FDE Hackathon 2026-12-13."
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "pydantic",
+    "fastapi",
+    "uvicorn",
+    "polars>=2.2.0",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.10.0",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[project.scripts]
+predict = "detector.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["build/detector"]

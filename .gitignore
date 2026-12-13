@@ -1,0 +1,9 @@
+.env
+.env.*
+.venv/
+__pycache__/
+/build/data/
+/build/out/
+/build/dashboard/index.html
+/build/dashboard/desk.html
+/build/dashboard/cases.json

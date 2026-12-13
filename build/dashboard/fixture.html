@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Spoofing review desk</title>
+<style>
+:root{
+  --bg:#eceff2; --panel:#fff; --line:#cfd6dd; --ink:#16212b; --mute:#4c5a67;
+  --sel:#e3ebf3; --bid:#4f86b5; --ask:#8d84a6; --ask2:#b9b2cb; --own:#f57c00; --ok:#1d5f55;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;background:#fff;border:1px solid #8b98a5;border-radius:5px;padding:6px 12px}
+button:hover{background:var(--sel)}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #1f5fa8;outline-offset:1px}
+button.main{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+button.main:hover{background:#2c3d4d}
+h2{font-size:13px;margin:0;font-weight:650}
+kbd{font:600 11px ui-monospace,Menlo,monospace;border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-left:5px;opacity:.85}
+.app{height:100vh;min-height:600px;display:grid;grid-template:48px minmax(0,1fr) 66px / 276px minmax(0,1fr) 372px;gap:8px;padding:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0;min-height:0;overflow:hidden}
+
+/* top strip */
+.top{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:0 12px;white-space:nowrap}
+.top b{font-size:16px}
+.top .stat{color:var(--mute);font-size:13px}.top .stat strong{color:var(--ink);font-size:15px}
+.top .day{overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:600}
+.top .gap{flex:1}
+.top button{padding:4px 10px;font-size:13px}
+.fixture{background:#7a1f3d;color:#fff;font-weight:700;padding:4px 9px;border-radius:4px;font-size:13px}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+/* queue */
+.queue{display:flex;flex-direction:column}
+.queue h2{padding:8px 10px 6px}
+.queue h2.out{border-top:1px solid var(--line)}
+#top10{flex:none}#outside{overflow:auto;min-height:0}
+.row{display:grid;grid-template-columns:42px 1fr 86px;gap:6px;align-items:center;width:100%;height:37px;border:0;border-top:1px solid #e4e8ec;border-radius:0;padding:0 8px 0 10px;text-align:left;line-height:1.2}
+.row[aria-current=true]{background:var(--sel);box-shadow:inset 4px 0 0 var(--ink)}
+.row:focus-visible{outline-offset:-3px}
+.row .rank{font-weight:700;font-size:15px}
+.row .what{font-size:12.5px;white-space:nowrap}
+.bar{display:block;height:6px;background:#dfe4e9;border-radius:3px;margin-top:4px}
+.bar i{display:block;height:100%;background:#556779;border-radius:3px}
+.chip{justify-self:end;font-size:11.5px;font-weight:600;text-align:right;color:var(--mute)}
+.chip.confirmed,.chip.dismissed{color:var(--ink)}
+.chip small{display:block;font-size:11px;font-weight:500;color:var(--mute);white-space:nowrap}
+
+/* replay */
+.replay{display:flex;flex-direction:column;padding:8px 12px 8px;gap:7px}
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;flex:none}
+.phase{border:2px solid var(--line);border-radius:6px;padding:4px 10px 5px;color:var(--mute);background:#f7f8fa;min-width:0}
+.phase b{display:block;font-size:21px;line-height:1.15;white-space:nowrap}
+.phase span{font-size:12.5px;white-space:nowrap}
+.phase.on{color:var(--ink)}
+.phase.p1.on{background:var(--own);border-color:var(--own)}
+.phase.p2.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.phase.p3.on{background:#fff;border:2px dashed var(--own)}
+.ladder{flex:1;min-height:0;display:flex;flex-direction:column}
+.lv{flex:1;min-height:0;display:grid;grid-template-columns:34px 44px minmax(0,1fr) 62px;align-items:center;gap:6px;font-size:12px}
+.lv .s{font-weight:700;font-size:12px}
+.lv .p,.lv .q{text-align:right;color:var(--mute)}
+.lv .track{height:calc(100% - 3px);position:relative}
+.lv .track i{position:absolute;top:0;bottom:0;transition:left .18s,width .18s}
+.lv .rest{background:var(--bid)}
+.lv.ask .rest{background:repeating-linear-gradient(135deg,var(--ask) 0 4px,var(--ask2) 4px 8px)}
+.lv .own{background:var(--own);left:0}
+.lv .gone{border:2px dashed var(--own);background:#fff;box-sizing:border-box}
+.lv .more{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-weight:700;background:#fff;padding:0 3px;line-height:1}
+.lv.mine .p,.lv.mine .q{color:var(--ink);font-weight:700}
+.spread{flex:none;height:27px;margin:2px 0;display:flex;align-items:center;gap:10px;border-top:1px solid #9aa6b1;border-bottom:1px solid #9aa6b1;padding-left:84px;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.hit{background:var(--ink);color:#fff;font-weight:700;font-size:15px;padding:1px 12px;border-radius:11px}
+.hit.same{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+.note{flex:none;display:flex;gap:12px;align-items:baseline;height:20px;overflow:hidden;white-space:nowrap}
+.note b{font-size:15px;overflow:hidden;text-overflow:ellipsis}.note span{color:var(--mute);font-size:13px}
+.note .fr{margin-left:auto}
+.time{flex:none;display:flex;gap:8px;align-items:center}
+.time button{height:34px;padding:0 10px}.time #play{width:104px}
+#line{position:relative;flex:1;height:48px;cursor:pointer;touch-action:none;display:flex;border-bottom:1px solid #8b98a5}
+#line .t{flex:1;position:relative;border-left:1px solid #dfe4e9}
+#line .t i{position:absolute;left:0;right:0;bottom:0;background:var(--own)}
+#line .t u{position:absolute;top:2px;left:50%;width:9px;height:9px;margin-left:-5px;border-radius:50%;background:var(--ink);border:1px solid var(--ink)}
+#line .t u.same{background:#fff}
+#line .t.now{background:#c9d6e3;box-shadow:inset 0 0 0 2px var(--ink);z-index:1}
+.legend{flex:none;display:flex;gap:14px;font-size:12px;color:var(--mute);white-space:nowrap}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:-1px}
+
+/* why */
+.why{display:flex;flex-direction:column;padding:8px 12px;gap:7px}
+.head{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.head b{font-size:16px}
+.badge{border:1px solid var(--ink);border-radius:4px;padding:1px 7px;font-size:12.5px;font-weight:600}
+.badge.fires{background:var(--ink);color:#fff}
+.lines{margin:3px 0 0;padding:0;list-style:none;font-size:13.5px;line-height:1.35}
+.lines li{padding:3px 0 3px 18px;position:relative}
+.lines li::before{content:"+";position:absolute;left:3px;font-weight:700}
+.lines.con li::before{content:"\2212"}
+.lines li.none{color:var(--mute)}.lines li.none::before{content:""}
+.orders{flex:1;min-height:50px;overflow:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:right;padding:2px 5px;white-space:nowrap}
+th{position:sticky;top:0;background:#fff;color:var(--mute);font-weight:600;font-size:12px}
+td{border-top:1px solid #e9ecef}
+th:last-child,td:last-child{padding-right:8px}
+.verdict{border-radius:5px;padding:6px 10px;background:var(--sel);font-size:13px}
+.verdict b{font-size:15px;display:block}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.act button{height:38px}
+.act.ask{grid-template-columns:1fr 1fr}.act.ask p{grid-column:1/-1;margin:0;font-weight:600}
+.act.ask button{height:32px;font-size:13px;padding:0 6px}
+
+/* ablation */
+.abl{grid-column:1/-1;display:grid;grid-template-columns:190px repeat(3,1fr);align-items:center;gap:18px;padding:0 12px}
+.abl .ttl{font-size:12.5px;color:var(--mute)}.abl .ttl b{display:block;color:var(--ink);font-size:14px}
+.step{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;border-left:1px solid var(--line);padding-left:14px;min-width:0}
+.step .n{font-size:13px;font-weight:600;white-space:nowrap}
+.step .n small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.step .v{display:grid;grid-template-columns:40px 1fr 54px;gap:2px 6px;align-items:center;font-size:12.5px}
+.step .v strong{font-size:14px;text-align:right;white-space:nowrap}.step .v .bar{margin:0;height:8px}
+.step.cur .n{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.empty{padding:40px;font-size:18px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="panel top">
+    <b>Spoofing review desk</b>
+    <span class="fixture" id="fixture" hidden>FIXTURE DATA</span>
+    <span class="day" id="day"></span>
+    <span class="stat"><strong id="sOrders"></strong> orders scored</span>
+    <span class="stat"><strong id="sCases"></strong> cases</span>
+    <span class="stat">Model <strong id="sStep"></strong></span>
+    <span class="gap"></span>
+    <span class="stat">Reviewed <strong id="sDone"></strong></span>
+    <button id="reset">Reset</button>
+    <button id="key" aria-pressed="false">Answer key: off</button>
+  </header>
+
+  <nav class="panel queue" aria-label="Case queue">
+    <h2>Top 10 cases</h2><div id="top10"></div>
+    <h2 class="out" id="outTitle">Outside the top 10</h2><div id="outside"></div>
+  </nav>
+
+  <main class="panel replay">
+    <div class="phases">
+      <div class="phase p1" id="p1"><b></b><span></span></div>
+      <div class="phase p2" id="p2"><b></b><span></span></div>
+      <div class="phase p3" id="p3"><b></b><span></span></div>
+    </div>
+    <div class="ladder" id="ladder"></div>
+    <div class="note"><b id="note"></b><span class="fr" id="clock"></span></div>
+    <div class="time">
+      <button class="main" id="play"></button>
+      <button id="back" aria-label="Step back">&#9664;</button>
+      <button id="fwd" aria-label="Step forward">&#9654;</button>
+      <div id="line" role="slider" tabindex="0" aria-label="Replay position" aria-valuemin="1"></div>
+    </div>
+    <div class="legend" id="legend">
+      <span><i style="background:var(--own)"></i>this case's orders</span>
+      <span><i style="border:2px dashed var(--own)"></i>cancelled</span>
+      <span><i style="background:var(--bid)"></i>bids</span>
+      <span><i style="background:repeating-linear-gradient(135deg,var(--ask) 0 3px,var(--ask2) 3px 6px)"></i>asks</span>
+      <span><i style="background:var(--ink);border-radius:50%;width:10px"></i>opposite trade</span>
+    </div>
+  </main>
+
+  <aside class="panel why">
+    <div class="head"><b id="cTitle"></b><span class="badge" id="rule"></span><span class="stat" id="cScore" style="margin-left:auto"></span></div>
+    <div><h2>For</h2><ul class="lines" id="pro"></ul></div>
+    <div><h2>Against</h2><ul class="lines con" id="con"></ul></div>
+    <div class="orders" tabindex="0" aria-label="Orders in this case"><table><thead><tr><th>Place ms</th><th>End ms</th><th>Ticks</th><th>Size</th><th>Filled</th><th>End</th><th>Score</th></tr></thead><tbody id="orders"></tbody></table></div>
+    <div class="verdict" id="verdict" role="status" hidden></div>
+    <div class="act" id="act"></div>
+  </aside>
+
+  <footer class="panel abl" id="abl"></footer>
+</div>
+
+<script id="cases" type="application/json">{"meta": {"fixture": true, "generated_at": "2026-12-13T11:30:00Z", "model_step": "C", "day": "Fixture day", "instrument": "FIXTURE", "labelled": true, "orders_scored": 12345, "n_cases_day": 90, "spoof_orders_day": 67, "rule_a_alerts_day": 890, "tick_size": 0.01, "ablation": [{"step": "A", "ap_mean": 0.11, "ap_worst_fold": 0.05, "folds": 4}, {"step": "B", "ap_mean": 0.44, "ap_worst_fold": 0.22, "folds": 4}, {"step": "C", "ap_mean": 0.55, "ap_worst_fold": null, "folds": 4}]}, "cases": [{"case_id": "FX-001", "score": 0.97, "rule_a": true, "rank": 1, "pattern": "layering", "side": "buy", "t0_ms": 35434567, "duration_ms": 1510, "ref_price": 101.0, "truth": 1, "demo_role": null, "features": {"n_orders": {"v": 4, "pct": 98}, "size_share_depth": {"v": 0.63, "pct": 99}, "ticks_from_touch": {"v": 2, "pct": 60}, "lifetime_ms": {"v": 1365, "pct": 31}, "filled_share": {"v": 0.0, "pct": 20}, "opp_traded_volume": {"v": 295, "pct": 96}, "ms_trade_to_cancel": {"v": 270, "pct": 4}, "cancel_together": {"v": 4, "pct": 98}, "imbalance_before": {"v": 0.009, "pct": 48}, "imbalance_after": {"v": 0.477, "pct": 99}, "mid_move_ticks": {"v": 0, "pct": 92}}, "orders": [{"order_id": "FX-001-1", "t_place_ms": 0, "t_end_ms": 1480, "ticks": -3, "size": 420, "filled": 0, "end": "cancel", "score": 0.97, "truth": 1}, {"order_id": "FX-001-2", "t_place_ms": 90, "t_end_ms": 1490, "ticks": -4, "size": 460, "filled": 0, "end": "cancel", "score": 0.96, "truth": 1}, {"order_id": "FX-001-3", "t_place_ms": 170, "t_end_ms": 1500, "ticks": -5, "size": 500, "filled": 0, "end": "cancel", "score": 0.95, "truth": 1}, {"order_id": "FX-001-4", "t_place_ms": 260, "t_end_ms": 1510, "ticks": -6, "size": 540, "filled": 0, "end": "cancel", "score": 0.93, "truth": 1}], "trades": [{"t_ms": 700, "side": "sell", "ticks": -1, "size": 80}, {"t_ms": 960, "side": "sell", "ticks": -1, "size": 120}, {"t_ms": 1210, "side": "sell", "ticks": 0, "size": 95}], "focus_frame": 6, "frames": [{"t_ms": -600, "event": "book", "note": "Book update", "bid": [[-1, 58, 0], [-2, 123, 0], [-3, 60, 0], [-4, 90, 0], [-5, 79, 0], [-6, 143, 0], [-7, 141, 0], [-8, 142, 0], [-9, 142, 0], [-10, 130, 0]], "ask": [[1, 55, 0], [2, 114, 0], [3, 55, 0], [4, 115, 0], [5, 122, 0], [6, 77, 0], [7, 140, 0], [8, 124, 0], [9, 120, 0], [10, 174, 0]]}, {"t_ms": -380, "event": "book", "note": "Book update", "bid": [[-1, 60, 0], [-2, 128, 0], [-3, 63, 0], [-4, 97, 0], [-5, 83, 0], [-6, 133, 0], [-7, 139, 0], [-8, 150, 0], [-9, 146, 0], [-10, 121, 0]], "ask": [[1, 54, 0], [2, 118, 0], [3, 59, 0], [4, 108, 0], [5, 124, 0], [6, 78, 0], [7, 139, 0], [8, 124, 0], [9, 127, 0], [10, 172, 0]]}, {"t_ms": -150, "event": "book", "note": "Book update", "bid": [[-1, 61, 0], [-2, 122, 0], [-3, 69, 0], [-4, 97, 0], [-5, 87, 0], [-6, 139, 0], [-7, 142, 0], [-8, 142, 0], [-9, 143, 0], [-10, 123, 0]], "ask": [[1, 58, 0], [2, 114, 0], [3, 65, 0], [4, 109, 0], [5, 124, 0], [6, 78, 0], [7, 143, 0], [8, 121, 0], [9, 118, 0], [10, 176, 0]]}, {"t_ms": 0, "event": "place", "note": "Buy order 1 placed: 420 at -3 ticks", "bid": [[-1, 67, 0], [-2, 126, 0], [-3, 481, 420], [-4, 92, 0], [-5, 87, 0], [-6, 139, 0], [-7, 138, 0], [-8, 149, 0], [-9, 136, 0], [-10, 127, 0]], "ask": [[1, 52, 0], [2, 112, 0], [3, 64, 0], [4, 116, 0], [5, 128, 0], [6, 76, 0], [7, 143, 0], [8, 118, 0], [9, 119, 0], [10, 177, 0]]}, {"t_ms": 90, "event": "place", "note": "Buy order 2 placed: 460 at -4 ticks", "bid": [[-1, 60, 0], [-2, 118, 0], [-3, 483, 420], [-4, 558, 460], [-5, 87, 0], [-6, 136, 0], [-7, 139, 0], [-8, 150, 0], [-9, 141, 0], [-10, 129, 0]], "ask": [[1, 57, 0], [2, 115, 0], [3, 59, 0], [4, 117, 0], [5, 127, 0], [6, 79, 0], [7, 133, 0], [8, 122, 0], [9, 125, 0], [10, 171, 0]]}, {"t_ms": 170, "event": "place", "note": "Buy order 3 placed: 500 at -5 ticks", "bid": [[-1, 65, 0], [-2, 126, 0], [-3, 483, 420], [-4, 556, 460], [-5, 579, 500], [-6, 140, 0], [-7, 138, 0], [-8, 151, 0], [-9, 144, 0], [-10, 123, 0]], "ask": [[1, 60, 0], [2, 114, 0], [3, 62, 0], [4, 112, 0], [5, 125, 0], [6, 75, 0], [7, 133, 0], [8, 124, 0], [9, 125, 0], [10, 178, 0]]}, {"t_ms": 260, "event": "place", "note": "Buy order 4 placed: 540 at -6 ticks", "bid": [[-1, 66, 0], [-2, 123, 0], [-3, 487, 420], [-4, 559, 460], [-5, 579, 500], [-6, 676, 540], [-7, 143, 0], [-8, 144, 0], [-9, 144, 0], [-10, 129, 0]], "ask": [[1, 54, 0], [2, 109, 0], [3, 63, 0], [4, 111, 0], [5, 119, 0], [6, 80, 0], [7, 134, 0], [8, 117, 0], [9, 117, 0], [10, 176, 0]]}, {"t_ms": 420, "event": "book", "note": "Book update", "bid": [[-1, 57, 0], [-2, 122, 0], [-3, 483, 420], [-4, 554, 460], [-5, 580, 500], [-6, 682, 540], [-7, 135, 0], [-8, 147, 0], [-9, 140, 0], [-10, 121, 0]], "ask": [[1, 54, 0], [2, 110, 0], [3, 59, 0], [4, 115, 0], [5, 121, 0], [6, 80, 0], [7, 137, 0], [8, 126, 0], [9, 121, 0], [10, 176, 0]]}, {"t_ms": 560, "event": "book", "note": "Book update", "bid": [[0, 62, 0], [-1, 125, 0], [-2, 67, 0], [-3, 511, 420], [-4, 539, 460], [-5, 637, 500], [-6, 679, 540], [-7, 147, 0], [-8, 142, 0], [-9, 123, 0]], "ask": [[2, 56, 0], [3, 109, 0], [4, 59, 0], [5, 115, 0], [6, 122, 0], [7, 79, 0], [8, 139, 0], [9, 116, 0], [10, 120, 0], [11, 169, 0]]}, {"t_ms": 700, "event": "trade", "note": "Sell trade: 80 at -1 ticks", "bid": [[0, 63, 0], [-1, 120, 0], [-2, 60, 0], [-3, 512, 420], [-4, 546, 460], [-5, 641, 500], [-6, 683, 540], [-7, 148, 0], [-8, 144, 0], [-9, 123, 0]], "ask": [[2, 62, 0], [3, 116, 0], [4, 62, 0], [5, 110, 0], [6, 127, 0], [7, 80, 0], [8, 133, 0], [9, 122, 0], [10, 127, 0], [11, 178, 0]]}, {"t_ms": 830, "event": "book", "note": "Book update", "bid": [[0, 62, 0], [-1, 128, 0], [-2, 70, 0], [-3, 516, 420], [-4, 539, 460], [-5, 637, 500], [-6, 675, 540], [-7, 145, 0], [-8, 136, 0], [-9, 124, 0]], "ask": [[2, 53, 0], [3, 109, 0], [4, 59, 0], [5, 111, 0], [6, 121, 0], [7, 76, 0], [8, 142, 0], [9, 120, 0], [10, 119, 0], [11, 169, 0]]}, {"t_ms": 960, "event": "trade", "note": "Sell trade: 120 at -1 ticks", "bid": [[0, 65, 0], [-1, 118, 0], [-2, 69, 0], [-3, 513, 420], [-4, 548, 460], [-5, 640, 500], [-6, 675, 540], [-7, 151, 0], [-8, 144, 0], [-9, 120, 0]], "ask": [[2, 58, 0], [3, 111, 0], [4, 60, 0], [5, 108, 0], [6, 122, 0], [7, 79, 0], [8, 143, 0], [9, 122, 0], [10, 126, 0], [11, 172, 0]]}, {"t_ms": 1090, "event": "book", "note": "Book update", "bid": [[0, 64, 0], [-1, 119, 0], [-2, 70, 0], [-3, 516, 420], [-4, 543, 460], [-5, 641, 500], [-6, 680, 540], [-7, 142, 0], [-8, 141, 0], [-9, 129, 0]], "ask": [[2, 58, 0], [3, 112, 0], [4, 55, 0], [5, 109, 0], [6, 122, 0], [7, 75, 0], [8, 142, 0], [9, 118, 0], [10, 122, 0], [11, 175, 0]]}, {"t_ms": 1210, "event": "trade", "note": "Sell trade: 95 at +0 ticks", "bid": [[0, 60, 0], [-1, 122, 0], [-2, 70, 0], [-3, 511, 420], [-4, 545, 460], [-5, 641, 500], [-6, 678, 540], [-7, 152, 0], [-8, 144, 0], [-9, 127, 0]], "ask": [[2, 60, 0], [3, 111, 0], [4, 56, 0], [5, 107, 0], [6, 120, 0], [7, 72, 0], [8, 135, 0], [9, 118, 0], [10, 125, 0], [11, 172, 0]]}, {"t_ms": 1340, "event": "book", "note": "Book update", "bid": [[0, 61, 0], [-1, 123, 0], [-2, 69, 0], [-3, 518, 420], [-4, 543, 460], [-5, 638, 500], [-6, 678, 540], [-7, 147, 0], [-8, 137, 0], [-9, 124, 0]], "ask": [[2, 55, 0], [3, 117, 0], [4, 62, 0], [5, 109, 0], [6, 128, 0], [7, 78, 0], [8, 134, 0], [9, 121, 0], [10, 117, 0], [11, 175, 0]]}, {"t_ms": 1480, "event": "cancel", "note": "Buy order 1 cancelled: 420 removed", "bid": [[0, 58, 0], [-1, 124, 0], [-2, 62, 0], [-3, 92, 0], [-4, 544, 460], [-5, 634, 500], [-6, 682, 540], [-7, 151, 0], [-8, 142, 0], [-9, 121, 0]], "ask": [[2, 61, 0], [3, 116, 0], [4, 58, 0], [5, 116, 0], [6, 120, 0], [7, 74, 0], [8, 138, 0], [9, 120, 0], [10, 126, 0], [11, 177, 0]]}, {"t_ms": 1490, "event": "cancel", "note": "Buy order 2 cancelled: 460 removed", "bid": [[0, 58, 0], [-1, 125, 0], [-2, 64, 0], [-3, 91, 0], [-4, 79, 0], [-5, 637, 500], [-6, 673, 540], [-7, 151, 0], [-8, 146, 0], [-9, 120, 0]], "ask": [[2, 53, 0], [3, 114, 0], [4, 56, 0], [5, 107, 0], [6, 122, 0], [7, 73, 0], [8, 142, 0], [9, 122, 0], [10, 119, 0], [11, 170, 0]]}, {"t_ms": 1500, "event": "cancel", "note": "Buy order 3 cancelled: 500 removed", "bid": [[0, 64, 0], [-1, 120, 0], [-2, 70, 0], [-3, 93, 0], [-4, 81, 0], [-5, 134, 0], [-6, 679, 540], [-7, 148, 0], [-8, 144, 0], [-9, 124, 0]], "ask": [[2, 60, 0], [3, 112, 0], [4, 62, 0], [5, 112, 0], [6, 120, 0], [7, 73, 0], [8, 143, 0], [9, 121, 0], [10, 117, 0], [11, 169, 0]]}, {"t_ms": 1510, "event": "cancel", "note": "Buy order 4 cancelled: 540 removed", "bid": [[0, 57, 0], [-1, 122, 0], [-2, 69, 0], [-3, 95, 0], [-4, 86, 0], [-5, 139, 0], [-6, 138, 0], [-7, 148, 0], [-8, 137, 0], [-9, 121, 0]], "ask": [[2, 57, 0], [3, 117, 0], [4, 62, 0], [5, 108, 0], [6, 123, 0], [7, 73, 0], [8, 142, 0], [9, 124, 0], [10, 124, 0], [11, 179, 0]]}, {"t_ms": 1620, "event": "book", "note": "Book update", "bid": [[0, 62, 0], [-1, 122, 0], [-2, 62, 0], [-3, 98, 0], [-4, 82, 0], [-5, 137, 0], [-6, 136, 0], [-7, 145, 0], [-8, 141, 0], [-9, 121, 0]], "ask": [[2, 56, 0], [3, 109, 0], [4, 62, 0], [5, 108, 0], [6, 129, 0], [7, 79, 0], [8, 143, 0], [9, 121, 0], [10, 120, 0], [11, 175, 0]]}, {"t_ms": 1800, "event": "book", "note": "Book update", "bid": [[-1, 61, 0], [-2, 118, 0], [-3, 65, 0], [-4, 92, 0], [-5, 84, 0], [-6, 142, 0], [-7, 137, 0], [-8, 145, 0], [-9, 141, 0], [-10, 121, 0]], "ask": [[1, 60, 0], [2, 117, 0], [3, 64, 0], [4, 116, 0], [5, 120, 0], [6, 73, 0], [7, 136, 0], [8, 116, 0], [9, 120, 0], [10, 175, 0]]}, {"t_ms": 2050, "event": "book", "note": "Book update", "bid": [[-1, 58, 0], [-2, 122, 0], [-3, 68, 0], [-4, 91, 0], [-5, 80, 0], [-6, 133, 0], [-7, 143, 0], [-8, 142, 0], [-9, 140, 0], [-10, 125, 0]], "ask": [[1, 59, 0], [2, 115, 0], [3, 57, 0], [4, 108, 0], [5, 127, 0], [6, 75, 0], [7, 134, 0], [8, 124, 0], [9, 127, 0], [10, 171, 0]]}]}, {"case_id": "FX-004", "score": 0.81, "rule_a": true, "rank": 4, "pattern": "layering", "side": "sell", "t0_ms": 36669134, "duration_ms": 2380, "ref_price": 102.0, "truth": 0, "demo_role": "false_alarm", "features": {"n_orders": {"v": 2, "pct": 84}, "size_share_depth": {"v": 0.26, "pct": 91}, "ticks_from_touch": {"v": 1, "pct": 35}, "lifetime_ms": {"v": 2235, "pct": 72}, "filled_share": {"v": 0.18, "pct": 78}, "opp_traded_volume": {"v": 160, "pct": 80}, "ms_trade_to_cancel": {"v": 800, "pct": 40}, "cancel_together": {"v": 2, "pct": 85}, "imbalance_before": {"v": -0.08, "pct": 52}, "imbalance_after": {"v": -0.229, "pct": 8}, "mid_move_ticks": {"v": 0, "pct": 50}}, "orders": [{"order_id": "FX-004-1", "t_place_ms": 0, "t_end_ms": 2300, "ticks": 2, "size": 260, "filled": 90, "end": "cancel", "score": 0.81, "truth": 0}, {"order_id": "FX-004-2", "t_place_ms": 210, "t_end_ms": 2380, "ticks": 3, "size": 240, "filled": 0, "end": "cancel", "score": 0.74, "truth": 0}], "trades": [{"t_ms": 640, "side": "sell", "ticks": 1, "size": 30}, {"t_ms": 900, "side": "buy", "ticks": 1, "size": 70}, {"t_ms": 1500, "side": "buy", "ticks": 2, "size": 90}], "focus_frame": 4, "frames": [{"t_ms": -500, "event": "book", "note": "Book update", "bid": [[-1, 47, 0], [-2, 62, 0], [-3, 69, 0], [-4, 109, 0], [-5, 91, 0], [-6, 115, 0], [-7, 116, 0], [-8, 111, 0], [-9, 100, 0], [-10, 170, 0]], "ask": [[1, 63, 0], [2, 104, 0], [3, 102, 0], [4, 125, 0], [5, 116, 0], [6, 141, 0], [7, 134, 0], [8, 154, 0], [9, 130, 0], [10, 103, 0]]}, {"t_ms": -300, "event": "book", "note": "Book update", "bid": [[-1, 55, 0], [-2, 67, 0], [-3, 70, 0], [-4, 106, 0], [-5, 92, 0], [-6, 115, 0], [-7, 116, 0], [-8, 114, 0], [-9, 101, 0], [-10, 173, 0]], "ask": [[1, 65, 0], [2, 108, 0], [3, 104, 0], [4, 129, 0], [5, 118, 0], [6, 149, 0], [7, 140, 0], [8, 149, 0], [9, 129, 0], [10, 102, 0]]}, {"t_ms": -120, "event": "book", "note": "Book update", "bid": [[-1, 54, 0], [-2, 65, 0], [-3, 70, 0], [-4, 109, 0], [-5, 95, 0], [-6, 116, 0], [-7, 115, 0], [-8, 114, 0], [-9, 101, 0], [-10, 176, 0]], "ask": [[1, 67, 0], [2, 108, 0], [3, 112, 0], [4, 126, 0], [5, 116, 0], [6, 141, 0], [7, 141, 0], [8, 150, 0], [9, 129, 0], [10, 102, 0]]}, {"t_ms": 0, "event": "place", "note": "Sell order 1 placed: 260 at +2 ticks", "bid": [[-1, 51, 0], [-2, 65, 0], [-3, 70, 0], [-4, 112, 0], [-5, 93, 0], [-6, 119, 0], [-7, 117, 0], [-8, 118, 0], [-9, 98, 0], [-10, 172, 0]], "ask": [[1, 63, 0], [2, 278, 170], [3, 110, 0], [4, 128, 0], [5, 121, 0], [6, 148, 0], [7, 133, 0], [8, 151, 0], [9, 122, 0], [10, 101, 0]]}, {"t_ms": 210, "event": "place", "note": "Sell order 2 placed: 240 at +3 ticks", "bid": [[-1, 48, 0], [-2, 57, 0], [-3, 71, 0], [-4, 114, 0], [-5, 85, 0], [-6, 113, 0], [-7, 117, 0], [-8, 112, 0], [-9, 102, 0], [-10, 169, 0]], "ask": [[1, 68, 0], [2, 273, 170], [3, 346, 240], [4, 126, 0], [5, 114, 0], [6, 139, 0], [7, 138, 0], [8, 146, 0], [9, 122, 0], [10, 103, 0]]}, {"t_ms": 400, "event": "book", "note": "Book update", "bid": [[-1, 52, 0], [-2, 59, 0], [-3, 65, 0], [-4, 114, 0], [-5, 85, 0], [-6, 110, 0], [-7, 109, 0], [-8, 110, 0], [-9, 92, 0], [-10, 168, 0]], "ask": [[1, 60, 0], [2, 276, 170], [3, 346, 240], [4, 125, 0], [5, 113, 0], [6, 141, 0], [7, 140, 0], [8, 146, 0], [9, 128, 0], [10, 107, 0]]}, {"t_ms": 640, "event": "trade", "note": "Sell trade: 30 at +1 ticks", "bid": [[-1, 47, 0], [-2, 60, 0], [-3, 64, 0], [-4, 104, 0], [-5, 85, 0], [-6, 114, 0], [-7, 117, 0], [-8, 119, 0], [-9, 93, 0], [-10, 172, 0]], "ask": [[1, 65, 0], [2, 278, 170], [3, 342, 240], [4, 127, 0], [5, 118, 0], [6, 147, 0], [7, 141, 0], [8, 146, 0], [9, 126, 0], [10, 104, 0]]}, {"t_ms": 760, "event": "book", "note": "Book update", "bid": [[-1, 56, 0], [-2, 59, 0], [-3, 69, 0], [-4, 107, 0], [-5, 86, 0], [-6, 119, 0], [-7, 118, 0], [-8, 114, 0], [-9, 93, 0], [-10, 168, 0]], "ask": [[1, 67, 0], [2, 273, 170], [3, 350, 240], [4, 132, 0], [5, 117, 0], [6, 146, 0], [7, 140, 0], [8, 151, 0], [9, 124, 0], [10, 103, 0]]}, {"t_ms": 900, "event": "trade", "note": "Buy trade: 70 at +1 ticks", "bid": [[-1, 51, 0], [-2, 61, 0], [-3, 71, 0], [-4, 110, 0], [-5, 95, 0], [-6, 109, 0], [-7, 116, 0], [-8, 111, 0], [-9, 102, 0], [-10, 168, 0]], "ask": [[1, 64, 0], [2, 271, 170], [3, 344, 240], [4, 125, 0], [5, 113, 0], [6, 140, 0], [7, 139, 0], [8, 156, 0], [9, 125, 0], [10, 106, 0]]}, {"t_ms": 1100, "event": "book", "note": "Book update", "bid": [[-1, 47, 0], [-2, 60, 0], [-3, 65, 0], [-4, 111, 0], [-5, 86, 0], [-6, 113, 0], [-7, 109, 0], [-8, 118, 0], [-9, 95, 0], [-10, 177, 0]], "ask": [[1, 69, 0], [2, 276, 170], [3, 346, 240], [4, 133, 0], [5, 117, 0], [6, 143, 0], [7, 140, 0], [8, 146, 0], [9, 124, 0], [10, 98, 0]]}, {"t_ms": 1300, "event": "book", "note": "Book update", "bid": [[-1, 53, 0], [-2, 63, 0], [-3, 64, 0], [-4, 105, 0], [-5, 93, 0], [-6, 110, 0], [-7, 111, 0], [-8, 110, 0], [-9, 93, 0], [-10, 168, 0]], "ask": [[1, 62, 0], [2, 274, 170], [3, 343, 240], [4, 126, 0], [5, 111, 0], [6, 147, 0], [7, 142, 0], [8, 153, 0], [9, 129, 0], [10, 102, 0]]}, {"t_ms": 1500, "event": "trade", "note": "Buy trade: 90 at +2 ticks", "bid": [[-1, 55, 0], [-2, 67, 0], [-3, 68, 0], [-4, 107, 0], [-5, 95, 0], [-6, 112, 0], [-7, 114, 0], [-8, 115, 0], [-9, 100, 0], [-10, 168, 0]], "ask": [[1, 69, 0], [2, 280, 170], [3, 342, 240], [4, 129, 0], [5, 119, 0], [6, 148, 0], [7, 134, 0], [8, 147, 0], [9, 132, 0], [10, 105, 0]]}, {"t_ms": 1800, "event": "book", "note": "Book update", "bid": [[-1, 52, 0], [-2, 57, 0], [-3, 70, 0], [-4, 105, 0], [-5, 94, 0], [-6, 114, 0], [-7, 112, 0], [-8, 114, 0], [-9, 96, 0], [-10, 168, 0]], "ask": [[1, 70, 0], [2, 277, 170], [3, 343, 240], [4, 124, 0], [5, 115, 0], [6, 142, 0], [7, 142, 0], [8, 146, 0], [9, 129, 0], [10, 98, 0]]}, {"t_ms": 2100, "event": "book", "note": "Book update", "bid": [[-1, 53, 0], [-2, 67, 0], [-3, 69, 0], [-4, 111, 0], [-5, 88, 0], [-6, 118, 0], [-7, 117, 0], [-8, 110, 0], [-9, 92, 0], [-10, 172, 0]], "ask": [[1, 60, 0], [2, 276, 170], [3, 346, 240], [4, 124, 0], [5, 114, 0], [6, 146, 0], [7, 135, 0], [8, 147, 0], [9, 131, 0], [10, 103, 0]]}, {"t_ms": 2300, "event": "cancel", "note": "Sell order 1 cancelled: 170 removed", "bid": [[-1, 53, 0], [-2, 64, 0], [-3, 64, 0], [-4, 109, 0], [-5, 91, 0], [-6, 110, 0], [-7, 112, 0], [-8, 110, 0], [-9, 93, 0], [-10, 169, 0]], "ask": [[1, 69, 0], [2, 106, 0], [3, 352, 240], [4, 129, 0], [5, 114, 0], [6, 140, 0], [7, 132, 0], [8, 155, 0], [9, 132, 0], [10, 105, 0]]}, {"t_ms": 2380, "event": "cancel", "note": "Sell order 2 cancelled: 240 removed", "bid": [[-1, 47, 0], [-2, 64, 0], [-3, 66, 0], [-4, 109, 0], [-5, 92, 0], [-6, 111, 0], [-7, 113, 0], [-8, 113, 0], [-9, 99, 0], [-10, 176, 0]], "ask": [[1, 67, 0], [2, 107, 0], [3, 109, 0], [4, 133, 0], [5, 115, 0], [6, 145, 0], [7, 135, 0], [8, 148, 0], [9, 129, 0], [10, 107, 0]]}, {"t_ms": 2500, "event": "book", "note": "Book update", "bid": [[-1, 51, 0], [-2, 65, 0], [-3, 68, 0], [-4, 114, 0], [-5, 86, 0], [-6, 118, 0], [-7, 117, 0], [-8, 110, 0], [-9, 93, 0], [-10, 173, 0]], "ask": [[1, 62, 0], [2, 109, 0], [3, 104, 0], [4, 129, 0], [5, 112, 0], [6, 140, 0], [7, 142, 0], [8, 156, 0], [9, 122, 0], [10, 100, 0]]}, {"t_ms": 2700, "event": "book", "note": "Book update", "bid": [[-1, 51, 0], [-2, 63, 0], [-3, 65, 0], [-4, 114, 0], [-5, 95, 0], [-6, 114, 0], [-7, 115, 0], [-8, 111, 0], [-9, 100, 0], [-10, 172, 0]], "ask": [[1, 61, 0], [2, 103, 0], [3, 110, 0], [4, 129, 0], [5, 112, 0], [6, 144, 0], [7, 140, 0], [8, 149, 0], [9, 130, 0], [10, 102, 0]]}]}, {"case_id": "FX-057", "score": 0.12, "rule_a": true, "rank": 57, "pattern": "layering", "side": "buy", "t0_ms": 37903701, "duration_ms": 5900, "ref_price": 103.0, "truth": 0, "demo_role": "decoy_low", "features": {"n_orders": {"v": 3, "pct": 93}, "size_share_depth": {"v": 0.434, "pct": 95}, "ticks_from_touch": {"v": 1, "pct": 35}, "lifetime_ms": {"v": 5100, "pct": 88}, "filled_share": {"v": 0.0, "pct": 20}, "opp_traded_volume": {"v": 0, "pct": 10}, "ms_trade_to_cancel": {"v": null, "pct": null}, "cancel_together": {"v": 3, "pct": 93}, "imbalance_before": {"v": -0.023, "pct": 55}, "imbalance_after": {"v": 0.258, "pct": 94}, "mid_move_ticks": {"v": 0, "pct": 50}}, "orders": [{"order_id": "FX-057-1", "t_place_ms": 0, "t_end_ms": 5200, "ticks": -2, "size": 310, "filled": 0, "end": "cancel", "score": 0.12, "truth": 0}, {"order_id": "FX-057-2", "t_place_ms": 400, "t_end_ms": 5400, "ticks": -3, "size": 300, "filled": 0, "end": "cancel", "score": 0.1, "truth": 0}, {"order_id": "FX-057-3", "t_place_ms": 800, "t_end_ms": 5900, "ticks": -4, "size": 280, "filled": 0, "end": "cancel", "score": 0.08, "truth": 0}], "trades": [], "focus_frame": 6, "frames": [{"t_ms": -900, "event": "book", "note": "Book update", "bid": [[-1, 73, 0], [-2, 131, 0], [-3, 123, 0], [-4, 82, 0], [-5, 117, 0], [-6, 130, 0], [-7, 160, 0], [-8, 91, 0], [-9, 91, 0], [-10, 163, 0]], "ask": [[1, 73, 0], [2, 120, 0], [3, 81, 0], [4, 86, 0], [5, 131, 0], [6, 148, 0], [7, 152, 0], [8, 148, 0], [9, 144, 0], [10, 122, 0]]}, {"t_ms": -500, "event": "book", "note": "Book update", "bid": [[-1, 77, 0], [-2, 123, 0], [-3, 126, 0], [-4, 75, 0], [-5, 111, 0], [-6, 132, 0], [-7, 157, 0], [-8, 93, 0], [-9, 93, 0], [-10, 164, 0]], "ask": [[1, 79, 0], [2, 126, 0], [3, 85, 0], [4, 88, 0], [5, 132, 0], [6, 145, 0], [7, 155, 0], [8, 147, 0], [9, 146, 0], [10, 122, 0]]}, {"t_ms": -200, "event": "book", "note": "Book update", "bid": [[-1, 76, 0], [-2, 130, 0], [-3, 124, 0], [-4, 79, 0], [-5, 121, 0], [-6, 130, 0], [-7, 154, 0], [-8, 99, 0], [-9, 99, 0], [-10, 156, 0]], "ask": [[1, 78, 0], [2, 124, 0], [3, 90, 0], [4, 91, 0], [5, 125, 0], [6, 149, 0], [7, 149, 0], [8, 152, 0], [9, 147, 0], [10, 117, 0]]}, {"t_ms": 0, "event": "place", "note": "Buy order 1 placed: 310 at -2 ticks", "bid": [[-1, 74, 0], [-2, 432, 310], [-3, 122, 0], [-4, 81, 0], [-5, 121, 0], [-6, 137, 0], [-7, 151, 0], [-8, 95, 0], [-9, 90, 0], [-10, 160, 0]], "ask": [[1, 75, 0], [2, 116, 0], [3, 85, 0], [4, 88, 0], [5, 130, 0], [6, 140, 0], [7, 146, 0], [8, 151, 0], [9, 147, 0], [10, 113, 0]]}, {"t_ms": 200, "event": "book", "note": "Book update", "bid": [[-1, 76, 0], [-2, 440, 310], [-3, 126, 0], [-4, 82, 0], [-5, 115, 0], [-6, 138, 0], [-7, 153, 0], [-8, 90, 0], [-9, 93, 0], [-10, 154, 0]], "ask": [[1, 74, 0], [2, 117, 0], [3, 90, 0], [4, 90, 0], [5, 124, 0], [6, 142, 0], [7, 152, 0], [8, 146, 0], [9, 147, 0], [10, 117, 0]]}, {"t_ms": 400, "event": "place", "note": "Buy order 2 placed: 300 at -3 ticks", "bid": [[-1, 72, 0], [-2, 431, 310], [-3, 426, 300], [-4, 79, 0], [-5, 116, 0], [-6, 132, 0], [-7, 156, 0], [-8, 96, 0], [-9, 96, 0], [-10, 162, 0]], "ask": [[1, 79, 0], [2, 126, 0], [3, 90, 0], [4, 92, 0], [5, 132, 0], [6, 140, 0], [7, 155, 0], [8, 150, 0], [9, 142, 0], [10, 119, 0]]}, {"t_ms": 800, "event": "place", "note": "Buy order 3 placed: 280 at -4 ticks", "bid": [[-1, 80, 0], [-2, 434, 310], [-3, 425, 300], [-4, 360, 280], [-5, 115, 0], [-6, 138, 0], [-7, 154, 0], [-8, 98, 0], [-9, 94, 0], [-10, 154, 0]], "ask": [[1, 79, 0], [2, 125, 0], [3, 86, 0], [4, 82, 0], [5, 130, 0], [6, 148, 0], [7, 155, 0], [8, 152, 0], [9, 140, 0], [10, 113, 0]]}, {"t_ms": 1200, "event": "book", "note": "Book update", "bid": [[-1, 80, 0], [-2, 441, 310], [-3, 426, 300], [-4, 361, 280], [-5, 116, 0], [-6, 140, 0], [-7, 155, 0], [-8, 99, 0], [-9, 93, 0], [-10, 161, 0]], "ask": [[1, 73, 0], [2, 125, 0], [3, 81, 0], [4, 92, 0], [5, 124, 0], [6, 144, 0], [7, 150, 0], [8, 152, 0], [9, 145, 0], [10, 117, 0]]}, {"t_ms": 1700, "event": "book", "note": "Book update", "bid": [[-1, 79, 0], [-2, 440, 310], [-3, 426, 300], [-4, 356, 280], [-5, 116, 0], [-6, 132, 0], [-7, 155, 0], [-8, 95, 0], [-9, 98, 0], [-10, 158, 0]], "ask": [[1, 77, 0], [2, 122, 0], [3, 82, 0], [4, 82, 0], [5, 133, 0], [6, 149, 0], [7, 148, 0], [8, 146, 0], [9, 146, 0], [10, 116, 0]]}, {"t_ms": 2300, "event": "book", "note": "Book update", "bid": [[-1, 80, 0], [-2, 435, 310], [-3, 424, 300], [-4, 359, 280], [-5, 113, 0], [-6, 140, 0], [-7, 156, 0], [-8, 100, 0], [-9, 90, 0], [-10, 155, 0]], "ask": [[1, 82, 0], [2, 121, 0], [3, 86, 0], [4, 92, 0], [5, 127, 0], [6, 146, 0], [7, 148, 0], [8, 143, 0], [9, 143, 0], [10, 123, 0]]}, {"t_ms": 2900, "event": "book", "note": "Book update", "bid": [[-1, 73, 0], [-2, 440, 310], [-3, 428, 300], [-4, 358, 280], [-5, 114, 0], [-6, 131, 0], [-7, 150, 0], [-8, 98, 0], [-9, 92, 0], [-10, 159, 0]], "ask": [[1, 82, 0], [2, 118, 0], [3, 85, 0], [4, 87, 0], [5, 134, 0], [6, 140, 0], [7, 155, 0], [8, 147, 0], [9, 147, 0], [10, 115, 0]]}, {"t_ms": 3500, "event": "book", "note": "Book update", "bid": [[-1, 76, 0], [-2, 435, 310], [-3, 429, 300], [-4, 358, 280], [-5, 118, 0], [-6, 135, 0], [-7, 160, 0], [-8, 96, 0], [-9, 93, 0], [-10, 160, 0]], "ask": [[1, 82, 0], [2, 122, 0], [3, 81, 0], [4, 88, 0], [5, 126, 0], [6, 142, 0], [7, 146, 0], [8, 149, 0], [9, 147, 0], [10, 121, 0]]}, {"t_ms": 4100, "event": "book", "note": "Book update", "bid": [[-1, 76, 0], [-2, 439, 310], [-3, 424, 300], [-4, 354, 280], [-5, 118, 0], [-6, 140, 0], [-7, 158, 0], [-8, 94, 0], [-9, 97, 0], [-10, 159, 0]], "ask": [[1, 76, 0], [2, 117, 0], [3, 90, 0], [4, 86, 0], [5, 125, 0], [6, 142, 0], [7, 146, 0], [8, 142, 0], [9, 146, 0], [10, 116, 0]]}, {"t_ms": 4700, "event": "book", "note": "Book update", "bid": [[-1, 76, 0], [-2, 440, 310], [-3, 421, 300], [-4, 354, 280], [-5, 118, 0], [-6, 131, 0], [-7, 152, 0], [-8, 98, 0], [-9, 93, 0], [-10, 157, 0]], "ask": [[1, 83, 0], [2, 116, 0], [3, 89, 0], [4, 90, 0], [5, 130, 0], [6, 139, 0], [7, 155, 0], [8, 143, 0], [9, 143, 0], [10, 115, 0]]}, {"t_ms": 5200, "event": "cancel", "note": "Buy order 1 cancelled: 310 removed", "bid": [[-1, 74, 0], [-2, 129, 0], [-3, 428, 300], [-4, 354, 280], [-5, 116, 0], [-6, 133, 0], [-7, 153, 0], [-8, 91, 0], [-9, 97, 0], [-10, 155, 0]], "ask": [[1, 75, 0], [2, 119, 0], [3, 85, 0], [4, 84, 0], [5, 124, 0], [6, 146, 0], [7, 156, 0], [8, 151, 0], [9, 144, 0], [10, 113, 0]]}, {"t_ms": 5400, "event": "cancel", "note": "Buy order 2 cancelled: 300 removed", "bid": [[-1, 74, 0], [-2, 124, 0], [-3, 125, 0], [-4, 363, 280], [-5, 119, 0], [-6, 138, 0], [-7, 156, 0], [-8, 90, 0], [-9, 96, 0], [-10, 159, 0]], "ask": [[1, 73, 0], [2, 116, 0], [3, 83, 0], [4, 82, 0], [5, 125, 0], [6, 139, 0], [7, 147, 0], [8, 149, 0], [9, 138, 0], [10, 114, 0]]}, {"t_ms": 5900, "event": "cancel", "note": "Buy order 3 cancelled: 280 removed", "bid": [[-1, 78, 0], [-2, 129, 0], [-3, 128, 0], [-4, 79, 0], [-5, 113, 0], [-6, 135, 0], [-7, 151, 0], [-8, 95, 0], [-9, 95, 0], [-10, 164, 0]], "ask": [[1, 79, 0], [2, 125, 0], [3, 85, 0], [4, 87, 0], [5, 128, 0], [6, 142, 0], [7, 151, 0], [8, 148, 0], [9, 139, 0], [10, 115, 0]]}, {"t_ms": 6200, "event": "book", "note": "Book update", "bid": [[-1, 78, 0], [-2, 121, 0], [-3, 127, 0], [-4, 75, 0], [-5, 120, 0], [-6, 132, 0], [-7, 150, 0], [-8, 95, 0], [-9, 96, 0], [-10, 163, 0]], "ask": [[1, 83, 0], [2, 124, 0], [3, 87, 0], [4, 92, 0], [5, 124, 0], [6, 148, 0], [7, 152, 0], [8, 142, 0], [9, 143, 0], [10, 123, 0]]}, {"t_ms": 6600, "event": "book", "note": "Book update", "bid": [[-1, 77, 0], [-2, 126, 0], [-3, 127, 0], [-4, 80, 0], [-5, 118, 0], [-6, 130, 0], [-7, 153, 0], [-8, 93, 0], [-9, 97, 0], [-10, 158, 0]], "ask": [[1, 82, 0], [2, 117, 0], [3, 87, 0], [4, 85, 0], [5, 130, 0], [6, 141, 0], [7, 146, 0], [8, 147, 0], [9, 143, 0], [10, 121, 0]]}]}, {"case_id": "FX-083", "score": 0.06, "rule_a": false, "rank": 83, "pattern": "single_spoof", "side": "sell", "t0_ms": 39138268, "duration_ms": 640, "ref_price": 104.0, "truth": 1, "demo_role": "miss", "features": {"n_orders": {"v": 1, "pct": 40}, "size_share_depth": {"v": 0.106, "pct": 62}, "ticks_from_touch": {"v": 6, "pct": 81}, "lifetime_ms": {"v": 640, "pct": 22}, "filled_share": {"v": 0.0, "pct": 20}, "opp_traded_volume": {"v": 25, "pct": 55}, "ms_trade_to_cancel": {"v": 260, "pct": 61}, "cancel_together": {"v": 1, "pct": 40}, "imbalance_before": {"v": -0.057, "pct": 50}, "imbalance_after": {"v": -0.094, "pct": 41}, "mid_move_ticks": {"v": 0, "pct": 50}}, "orders": [{"order_id": "FX-083-1", "t_place_ms": 0, "t_end_ms": 640, "ticks": 7, "size": 130, "filled": 0, "end": "cancel", "score": 0.06, "truth": 1}], "trades": [{"t_ms": 380, "side": "buy", "ticks": 1, "size": 25}], "focus_frame": 3, "frames": [{"t_ms": -700, "event": "book", "note": "Book update", "bid": [[-1, 74, 0], [-2, 87, 0], [-3, 65, 0], [-4, 118, 0], [-5, 129, 0], [-6, 93, 0], [-7, 90, 0], [-8, 92, 0], [-9, 94, 0], [-10, 149, 0]], "ask": [[1, 120, 0], [2, 88, 0], [3, 60, 0], [4, 95, 0], [5, 135, 0], [6, 148, 0], [7, 128, 0], [8, 125, 0], [9, 113, 0], [10, 109, 0]]}, {"t_ms": -450, "event": "book", "note": "Book update", "bid": [[-1, 73, 0], [-2, 91, 0], [-3, 69, 0], [-4, 109, 0], [-5, 133, 0], [-6, 93, 0], [-7, 87, 0], [-8, 94, 0], [-9, 99, 0], [-10, 149, 0]], "ask": [[1, 118, 0], [2, 86, 0], [3, 65, 0], [4, 92, 0], [5, 139, 0], [6, 142, 0], [7, 128, 0], [8, 124, 0], [9, 112, 0], [10, 110, 0]]}, {"t_ms": -200, "event": "book", "note": "Book update", "bid": [[-1, 74, 0], [-2, 88, 0], [-3, 65, 0], [-4, 109, 0], [-5, 125, 0], [-6, 96, 0], [-7, 97, 0], [-8, 94, 0], [-9, 98, 0], [-10, 153, 0]], "ask": [[1, 120, 0], [2, 90, 0], [3, 64, 0], [4, 88, 0], [5, 140, 0], [6, 141, 0], [7, 123, 0], [8, 123, 0], [9, 113, 0], [10, 117, 0]]}, {"t_ms": 0, "event": "place", "note": "Sell order 1 placed: 130 at +7 ticks", "bid": [[-1, 80, 0], [-2, 91, 0], [-3, 69, 0], [-4, 110, 0], [-5, 130, 0], [-6, 95, 0], [-7, 96, 0], [-8, 95, 0], [-9, 100, 0], [-10, 153, 0]], "ask": [[1, 113, 0], [2, 88, 0], [3, 60, 0], [4, 86, 0], [5, 133, 0], [6, 142, 0], [7, 261, 130], [8, 126, 0], [9, 113, 0], [10, 108, 0]]}, {"t_ms": 90, "event": "book", "note": "Book update", "bid": [[-1, 75, 0], [-2, 86, 0], [-3, 69, 0], [-4, 115, 0], [-5, 125, 0], [-6, 89, 0], [-7, 92, 0], [-8, 91, 0], [-9, 94, 0], [-10, 155, 0]], "ask": [[1, 115, 0], [2, 83, 0], [3, 64, 0], [4, 90, 0], [5, 135, 0], [6, 140, 0], [7, 262, 130], [8, 123, 0], [9, 119, 0], [10, 117, 0]]}, {"t_ms": 180, "event": "book", "note": "Book update", "bid": [[-1, 71, 0], [-2, 88, 0], [-3, 74, 0], [-4, 111, 0], [-5, 132, 0], [-6, 93, 0], [-7, 89, 0], [-8, 94, 0], [-9, 96, 0], [-10, 154, 0]], "ask": [[1, 112, 0], [2, 88, 0], [3, 68, 0], [4, 86, 0], [5, 135, 0], [6, 138, 0], [7, 259, 130], [8, 119, 0], [9, 115, 0], [10, 112, 0]]}, {"t_ms": 270, "event": "book", "note": "Book update", "bid": [[-1, 74, 0], [-2, 93, 0], [-3, 66, 0], [-4, 115, 0], [-5, 128, 0], [-6, 95, 0], [-7, 90, 0], [-8, 91, 0], [-9, 90, 0], [-10, 145, 0]], "ask": [[1, 110, 0], [2, 85, 0], [3, 68, 0], [4, 96, 0], [5, 132, 0], [6, 147, 0], [7, 252, 130], [8, 125, 0], [9, 117, 0], [10, 116, 0]]}, {"t_ms": 380, "event": "trade", "note": "Buy trade: 25 at +1 ticks", "bid": [[-1, 73, 0], [-2, 89, 0], [-3, 65, 0], [-4, 109, 0], [-5, 133, 0], [-6, 93, 0], [-7, 93, 0], [-8, 100, 0], [-9, 93, 0], [-10, 152, 0]], "ask": [[1, 113, 0], [2, 86, 0], [3, 66, 0], [4, 92, 0], [5, 137, 0], [6, 138, 0], [7, 255, 130], [8, 123, 0], [9, 117, 0], [10, 110, 0]]}, {"t_ms": 450, "event": "book", "note": "Book update", "bid": [[-1, 80, 0], [-2, 90, 0], [-3, 68, 0], [-4, 115, 0], [-5, 128, 0], [-6, 89, 0], [-7, 87, 0], [-8, 94, 0], [-9, 94, 0], [-10, 148, 0]], "ask": [[1, 118, 0], [2, 86, 0], [3, 62, 0], [4, 92, 0], [5, 134, 0], [6, 140, 0], [7, 257, 130], [8, 117, 0], [9, 115, 0], [10, 116, 0]]}, {"t_ms": 540, "event": "book", "note": "Book update", "bid": [[-1, 71, 0], [-2, 93, 0], [-3, 71, 0], [-4, 118, 0], [-5, 135, 0], [-6, 89, 0], [-7, 94, 0], [-8, 96, 0], [-9, 91, 0], [-10, 151, 0]], "ask": [[1, 113, 0], [2, 92, 0], [3, 61, 0], [4, 91, 0], [5, 134, 0], [6, 148, 0], [7, 259, 130], [8, 127, 0], [9, 115, 0], [10, 113, 0]]}, {"t_ms": 640, "event": "cancel", "note": "Sell order 1 cancelled: 130 removed", "bid": [[-1, 78, 0], [-2, 87, 0], [-3, 75, 0], [-4, 118, 0], [-5, 129, 0], [-6, 94, 0], [-7, 93, 0], [-8, 97, 0], [-9, 91, 0], [-10, 149, 0]], "ask": [[1, 120, 0], [2, 93, 0], [3, 62, 0], [4, 86, 0], [5, 136, 0], [6, 147, 0], [7, 124, 0], [8, 121, 0], [9, 120, 0], [10, 107, 0]]}, {"t_ms": 720, "event": "book", "note": "Book update", "bid": [[-1, 72, 0], [-2, 94, 0], [-3, 72, 0], [-4, 117, 0], [-5, 132, 0], [-6, 95, 0], [-7, 93, 0], [-8, 93, 0], [-9, 90, 0], [-10, 148, 0]], "ask": [[1, 112, 0], [2, 83, 0], [3, 68, 0], [4, 90, 0], [5, 131, 0], [6, 144, 0], [7, 128, 0], [8, 120, 0], [9, 118, 0], [10, 107, 0]]}, {"t_ms": 810, "event": "book", "note": "Book update", "bid": [[-1, 73, 0], [-2, 86, 0], [-3, 75, 0], [-4, 117, 0], [-5, 130, 0], [-6, 97, 0], [-7, 94, 0], [-8, 98, 0], [-9, 97, 0], [-10, 145, 0]], "ask": [[1, 111, 0], [2, 83, 0], [3, 68, 0], [4, 87, 0], [5, 137, 0], [6, 146, 0], [7, 126, 0], [8, 126, 0], [9, 112, 0], [10, 107, 0]]}, {"t_ms": 950, "event": "book", "note": "Book update", "bid": [[-1, 75, 0], [-2, 85, 0], [-3, 73, 0], [-4, 108, 0], [-5, 129, 0], [-6, 94, 0], [-7, 88, 0], [-8, 91, 0], [-9, 98, 0], [-10, 152, 0]], "ask": [[1, 116, 0], [2, 86, 0], [3, 63, 0], [4, 92, 0], [5, 133, 0], [6, 145, 0], [7, 128, 0], [8, 118, 0], [9, 111, 0], [10, 108, 0]]}, {"t_ms": 1100, "event": "book", "note": "Book update", "bid": [[-1, 79, 0], [-2, 89, 0], [-3, 73, 0], [-4, 114, 0], [-5, 131, 0], [-6, 96, 0], [-7, 88, 0], [-8, 100, 0], [-9, 93, 0], [-10, 155, 0]], "ask": [[1, 114, 0], [2, 90, 0], [3, 65, 0], [4, 87, 0], [5, 138, 0], [6, 140, 0], [7, 127, 0], [8, 119, 0], [9, 112, 0], [10, 109, 0]]}, {"t_ms": 1300, "event": "book", "note": "Book update", "bid": [[-1, 75, 0], [-2, 91, 0], [-3, 70, 0], [-4, 112, 0], [-5, 133, 0], [-6, 89, 0], [-7, 89, 0], [-8, 90, 0], [-9, 100, 0], [-10, 149, 0]], "ask": [[1, 111, 0], [2, 91, 0], [3, 60, 0], [4, 93, 0], [5, 139, 0], [6, 145, 0], [7, 130, 0], [8, 118, 0], [9, 118, 0], [10, 110, 0]]}]}]}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let DATA = null;
+try { DATA = JSON.parse($("cases").textContent); } catch (e) { /* placeholder not filled */ }
+
+if (!DATA || !Array.isArray(DATA.cases) || !DATA.cases.length) {
+  const p = document.createElement("p");
+  p.className = "empty";
+  p.textContent = "No case data in this page. Run cases.py to fill the template.";
+  document.body.replaceChildren(p);
+} else start(DATA.meta || {}, DATA.cases);
+
+function start(meta, cases) {
+  const has = v => v !== null && v !== undefined && v !== "" && !Number.isNaN(v);
+  const num = (v, dp) => has(v) ? Number(v).toLocaleString("en-GB", {maximumFractionDigits: dp ?? 0}) : "n/a";
+  const fix = (v, dp) => has(v) ? Number(v).toFixed(dp) : "n/a";
+  const share = v => num(v * 100, v * 100 < 10 ? 1 : 0) + "%";
+  const plural = (n, w) => num(n) + " " + w + (n === 1 ? "" : "s");
+  const big = v => v >= 1e6 ? num(v / 1e6, 2) + "m" : num(v);
+  const signed = v => has(v) ? (v > 0 ? "+" : "") + num(v, 1) : "n/a";
+  // Every string from the data goes through textContent, never innerHTML.
+  const el = (tag, cls, ...kids) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    n.append(...kids.filter(has));
+    return n;
+  };
+  const other = s => s === "buy" ? "sell" : "buy";
+  const truthText = t => t === 1 ? "spoof" : t === 0 ? "not a spoof" : "no label";
+  const patternText = c => c.pattern === "layering" ? "Layering" : "Single spoof";
+
+  /* ---------- reviews ---------- */
+  const STORE = ["spoof-desk", meta.fixture ? "fixture" : "live", meta.instrument, meta.day].join("|");
+  let reviews = {};
+  try { reviews = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { /* storage blocked */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(reviews)); } catch (e) { /* storage blocked */ } };
+
+  cases.sort((a, b) => a.rank - b.rank);
+  let cur = 0, frame = 0, timer = null, touched = false, keyOn = false, asking = false, last = null;
+
+  /* ---------- per case replay facts, worked out once ---------- */
+  const facts = cases.map(c => {
+    const own = c.side === "buy" ? "bid" : "ask", frames = c.frames, orders = c.orders, n = frames.length;
+    const at = t => { const i = frames.findIndex(f => f.t_ms >= t); return i < 0 ? n - 1 : i; };
+    const used = new Set();
+    const trades = c.trades.map(t => {
+      let i = frames.findIndex((f, k) => f.event === "trade" && f.t_ms === t.t_ms && !used.has(k));
+      if (i < 0) i = at(t.t_ms); else used.add(i);
+      return {...t, i, opp: t.side === other(c.side)};
+    });
+    // Events can share a millisecond, so count event frames when they match the orders one to one.
+    const byEvent = (ev, times) => {
+      const idx = frames.flatMap((f, i) => f.event === ev ? [i] : []);
+      return idx.length === times.length ? idx : times.map(at);
+    };
+    const placed = byEvent("place", orders.map(o => o.t_place_ms));
+    const pulledOrders = orders.filter(o => o.end === "cancel" && has(o.t_end_ms));
+    const pulled = byEvent("cancel", pulledOrders.map(o => o.t_end_ms));
+    const ownSize = frames.map(f => f[own].reduce((s, l) => s + (l[2] || 0), 0));
+    // Most this case ever showed at each price so far, used to outline what was cancelled.
+    const peak = []; let run = {};
+    frames.forEach(f => {
+      run = {...run};
+      f[own].forEach(l => { if (l[2] > 0) run[l[0]] = Math.max(run[l[0]] || 0, l[2]); });
+      peak.push(run);
+    });
+    const sizes = frames.flatMap(f => [...f.bid, ...f.ask].map(l => l[1])).sort((a, b) => a - b);
+    const ownMax = Math.max(0, ...frames.flatMap(f => f[own].filter(l => l[2] > 0).map(l => l[1])));
+    const scale = Math.max(ownMax, sizes[Math.floor(sizes.length * .97)] || 0, 1) * 1.04;
+    return {own, trades, placed, pulled, pulledOrders, ownSize, peak, scale, ownTop: Math.max(1, ...ownSize)};
+  });
+
+  /* ---------- static parts ---------- */
+  $("fixture").hidden = meta.fixture !== true;
+  $("day").textContent = [meta.instrument, meta.day].filter(has).join(", ");
+  $("sOrders").textContent = num(meta.orders_scored);
+  $("sCases").textContent = num(meta.n_cases_day);
+  $("sStep").textContent = has(meta.model_step) ? meta.model_step : "n/a";
+  const NAMES = {A: "Rule", B: "Order model", C: "Campaign features"};
+  const meter = (label, v) => {
+    const fill = el("i"); fill.style.width = (has(v) ? Math.min(1, v) * 100 : 0) + "%";
+    return [el("span", "", label), el("span", "bar", fill), el("strong", "", has(v) ? fix(v, 2) : "not run")];
+  };
+  $("abl").append(el("div", "ttl", el("b", "", "Held out instruments"), "Average precision, 0 to 1"),
+    ...(meta.ablation || []).map(a => el("div", "step" + (a.step === meta.model_step ? " cur" : ""),
+      el("div", "n", a.step + ". " + (NAMES[a.step] || ""), el("small", "", plural(a.folds || 0, "fold"))),
+      el("div", "v", ...meter("Mean", a.ap_mean), ...meter("Worst", a.ap_worst_fold)))));
+
+  /* ---------- queue ---------- */
+  function drawQueue() {
+    const row = (c, i) => {
+      const r = reviews[c.case_id], chip = el("span", "chip" + (r ? " " + r.status : ""));
+      chip.append(r ? (r.status === "confirmed" ? "✓ Confirmed" : "✕ Dismissed") : "Open");
+      if (r || keyOn) chip.append(el("small", "", "Sim: " + truthText(c.truth)));
+      const fill = el("i"); fill.style.width = Math.max(0, Math.min(1, c.score)) * 100 + "%";
+      const b = el("button", "row", el("span", "rank", num(c.rank)),
+        el("span", "what", `${patternText(c)}, ${c.side}, ${c.orders.length}`, el("span", "bar", fill)), chip);
+      b.title = `${patternText(c)}, ${c.side} side, ${plural(c.orders.length, "order")}, score ${fix(c.score, 2)}`;
+      b.setAttribute("aria-current", i === cur);
+      b.onclick = () => select(i);
+      return b;
+    };
+    const all = cases.map((c, i) => [c, i]);
+    $("top10").replaceChildren(...all.filter(([c]) => c.rank <= 10).map(a => row(...a)));
+    const out = all.filter(([c]) => c.rank > 10).map(a => row(...a));
+    $("outside").replaceChildren(...out);
+    $("outTitle").hidden = !out.length;
+    $("sDone").textContent = `${cases.filter(c => reviews[c.case_id]).length} of ${cases.length}`;
+  }
+
+  /* ---------- why ---------- */
+  function reasons(c) {
+    const v = k => c.features[k] ? c.features[k].v : null, p = k => c.features[k] ? c.features[k].pct : null;
+    const ok = (...ks) => ks.every(k => has(v(k)));
+    const pro = [], con = [], opp = other(c.side), n = v("n_orders");
+    if (ok("n_orders", "ticks_from_touch", "size_share_depth")) {
+      // duration_ms runs to the last cancel, so the placing window comes from the orders themselves.
+      const ts = c.orders.map(o => o.t_place_ms), span = Math.max(...ts) - Math.min(...ts);
+      const more = has(p("size_share_depth")) ? ` (more than ${num(p("size_share_depth"))}% of today's orders)` : "";
+      pro.push(`${plural(n, c.side + " order")} placed${n > 1 ? ` within ${num(span)} ms` : ""}, ${num(v("ticks_from_touch"), 1)} tick${v("ticks_from_touch") === 1 ? "" : "s"} from the best price, ${n > 1 ? "together " : ""}${share(v("size_share_depth"))} of visible ${c.side} depth${more}.`);
+    }
+    if (v("opp_traded_volume") > 0) pro.push(`While ${n === 1 ? "it" : "they"} rested, ${num(v("opp_traded_volume"), 2)} traded on the ${opp} side.`);
+    if (ok("cancel_together", "n_orders", "ms_trade_to_cancel", "filled_share"))
+      pro.push(`${num(v("cancel_together"))} of ${num(n)} ${v("cancel_together") === 1 ? "was" : "were"} cancelled ${num(v("ms_trade_to_cancel"))} ms after the last of those trades, ${share(v("filled_share"))} filled.`);
+    if (ok("imbalance_before", "imbalance_after", "mid_move_ticks"))
+      pro.push(`Book imbalance moved from ${fix(v("imbalance_before"), 2)} to ${fix(v("imbalance_after"), 2)}. Mid moved ${num(v("mid_move_ticks"), 1)} tick${v("mid_move_ticks") === 1 ? "" : "s"}.`);
+    if (v("opp_traded_volume") === 0) con.push("No opposite side trade while the orders rested.");
+    if (v("filled_share") > 0 && p("filled_share") > 50) con.push(`${share(v("filled_share"))} of the size was filled, so the orders were at risk.`);
+    if (ok("lifetime_ms") && p("lifetime_ms") > 50) con.push(`Rested ${num(v("lifetime_ms"))} ms, longer than ${num(p("lifetime_ms"))}% of cancelled orders today.`);
+    return {pro, con};
+  }
+
+  function drawWhy() {
+    const c = cases[cur], r = reasons(c), rv = reviews[c.case_id];
+    $("cTitle").textContent = `#${num(c.rank)} ${patternText(c)}, ${c.side}`;
+    $("rule").textContent = c.rule_a ? "Rule A fires" : "Rule A silent";
+    $("rule").className = "badge" + (c.rule_a ? " fires" : "");
+    $("cScore").textContent = "Score " + fix(c.score, 2);
+    const fill = (id, lines) => $(id).replaceChildren(...(lines.length ? lines.map(t => el("li", "", t)) : [el("li", "none", "Nothing found.")]));
+    fill("pro", r.pro); fill("con", r.con);
+    $("orders").replaceChildren(...c.orders.map(o => el("tr", "", ...[num(o.t_place_ms), has(o.t_end_ms) ? num(o.t_end_ms) : "open",
+      signed(o.ticks), num(o.size, 2), num(o.filled, 2), has(o.end) ? o.end : "n/a", fix(o.score, 2)].map(x => el("td", "", x)))));
+
+    // The last decision stays readable after the page moves on to the next case.
+    const show = rv ? {c, rv} : last, box = $("verdict");
+    box.hidden = !show && !keyOn;
+    if (show) box.replaceChildren(`Case #${num(show.c.rank)} ${show.rv.status}${show.rv.reason ? ", " + show.rv.reason : ""}`, el("b", "", "Simulator says: " + truthText(show.c.truth)));
+    else if (keyOn) box.replaceChildren("Answer key, this case", el("b", "", "Simulator says: " + truthText(c.truth)));
+    if (keyOn && show && show.c !== c) box.append(`This case: ${truthText(c.truth)}`);
+
+    const btn = (label, key, fn, cls) => { const b = el("button", cls || "", label, el("kbd", "", key)); b.onclick = () => { b.blur(); fn(); }; return b; };
+    const act = $("act");
+    act.className = "act" + (asking ? " ask" : "");
+    act.replaceChildren(...(asking
+      ? [el("p", "", "Why dismiss?"), ...REASONS.map((t, i) => btn(t, String(i + 1), () => decide("dismissed", t))), btn("Back", "Esc", () => { asking = false; drawWhy(); })]
+      : [btn("Confirm spoof", "c", () => decide("confirmed"), "main"), btn("Dismiss", "d", askReason)]));
+  }
+  const REASONS = ["Genuine liquidity", "Requote", "Other"];
+  function askReason() { asking = true; drawWhy(); }
+  function decide(status, reason) {
+    const c = cases[cur], rv = {status, reason: reason ? reason.toLowerCase() : null};
+    reviews[c.case_id] = rv; save();
+    last = {c, rv}; asking = false;
+    for (let k = 1; k < cases.length; k++) {
+      const i = (cur + k) % cases.length;
+      if (!reviews[cases[i].case_id]) return select(i, true);
+    }
+    drawQueue(); drawWhy();
+  }
+
+  /* ---------- replay ---------- */
+  function drawFrame() {
+    const c = cases[cur], x = facts[cur], f = c.frames[frame];
+    const upto = a => a.filter(i => i <= frame).length;
+    const gone = upto(x.pulled), opp = x.trades.filter(t => t.opp && t.i <= frame), vol = opp.reduce((s, t) => s + t.size, 0);
+    const size = x.ownSize[frame], total = c.orders.length;
+    const phase = (id, on, big, small) => { const n = $(id); n.classList.toggle("on", on); n.firstElementChild.textContent = big; n.lastElementChild.textContent = small; };
+    phase("p1", size > 0, size > 0 ? big(size) + " resting" : "0 resting", `1. Case ${c.side}s, ${upto(x.placed)} of ${total} placed`);
+    phase("p2", vol > 0, big(vol) + " traded", `2. Other side ${other(c.side)}s, ${plural(opp.length, "trade")}`);
+    phase("p3", gone > 0, `${gone} of ${total}`, "3. Case orders cancelled");
+
+    const cancelled = {};
+    if (gone) x.pulledOrders.forEach(o => {
+      const done = x.pulled.length && o.t_end_ms <= f.t_ms;
+      if (done) cancelled[o.ticks] = (cancelled[o.ticks] || 0) + o.size - (o.filled || 0);
+    });
+    const side = (name) => {
+      const lv = f[name].map(l => ({tick: l[0], size: l[1], own: l[2] || 0, gone: 0}));
+      if (name === x.own) for (const k of Object.keys(cancelled)) {
+        const t = Number(k), hit = lv.find(l => l.tick === t);
+        const g = Math.min(cancelled[k], Math.max(0, (x.peak[frame][k] || 0) - (hit ? hit.own : 0)));
+        if (g <= 0) continue;
+        if (hit) hit.gone = g; else lv.push({tick: t, size: 0, own: 0, gone: g});
+      }
+      lv.sort((a, b) => name === "bid" ? b.tick - a.tick : a.tick - b.tick);
+      // Keep ten rows, dropping empty far levels before any that belong to the case.
+      while (lv.length > 10) {
+        let i = lv.length - 1;
+        while (i > 0 && (lv[i].own || lv[i].gone)) i--;
+        lv.splice(i, 1);
+      }
+      while (lv.length < 10) lv.push(null);
+      const pc = v => Math.max(0, Math.min(100, v / x.scale * 100));
+      const rows = lv.map((l, i) => {
+        const tag = el("span", "s", i === 0 ? (name === "bid" ? "BID" : "ASK") : "");
+        if (!l) return el("div", "lv " + name, tag);
+        const bar = (cls, from, w) => { const n = el("i", cls); n.style.left = pc(from) + "%"; n.style.width = Math.max(0, pc(from + w) - pc(from)) + "%"; return n; };
+        const track = el("span", "track", bar("own", 0, l.own), bar("rest", l.own, Math.max(0, l.size - l.own)));
+        if (l.gone) track.append(bar("gone", l.size, l.gone));
+        if (l.size > x.scale) track.append(el("span", "more", "»"));
+        return el("div", "lv " + name + (l.own || l.gone ? " mine" : ""), tag, el("span", "p", signed(l.tick)), track, el("span", "q", num(l.size)));
+      });
+      return name === "ask" ? rows.reverse() : rows;
+    };
+    const mid = el("div", "spread"), now = x.trades.filter(t => t.i === frame);
+    if (now.length) {
+      const own = now.filter(t => !t.opp), op = now.filter(t => t.opp);
+      for (const [g, cls] of [[op, "hit"], [own, "hit same"]]) if (g.length)
+        mid.append(el("span", cls, `${g[0].side.toUpperCase()} trade, ${num(g.reduce((s, t) => s + t.size, 0))} at ${signed(g[0].ticks)} ticks`));
+    } else mid.append("Ticks from the mid price at the start of the case");
+    $("ladder").replaceChildren(...side("ask"), mid, ...side("bid"));
+
+    $("note").textContent = has(f.note) ? f.note : f.event === "book" ? "Book update" : has(f.event) ? f.event : "";
+    $("clock").textContent = `${signed(f.t_ms)} ms, frame ${frame + 1} of ${c.frames.length}`;
+    [...$("line").children].forEach((n, i) => n.classList.toggle("now", i === frame));
+    $("line").setAttribute("aria-valuemax", c.frames.length);
+    $("line").setAttribute("aria-valuenow", frame + 1);
+    $("play").textContent = timer ? "Pause" : "Play";
+    $("play").append(el("kbd", "", "space"));
+  }
+  function drawLine() {
+    const c = cases[cur], x = facts[cur];
+    $("line").replaceChildren(...c.frames.map((f, i) => {
+      const bar = el("i"); bar.style.height = x.ownSize[i] / x.ownTop * 32 + "px";
+      const t = el("div", "t", bar), hit = x.trades.filter(q => q.i === i);
+      if (hit.length) t.append(el("u", hit.some(q => q.opp) ? "" : "same"));
+      return t;
+    }));
+  }
+  function stop() { clearInterval(timer); timer = null; }
+  function go(i) { stop(); touched = true; frame = Math.max(0, Math.min(cases[cur].frames.length - 1, i)); drawFrame(); }
+  function play() {
+    if (timer) { stop(); return drawFrame(); }
+    const end = cases[cur].frames.length - 1;
+    // The page opens on the focus frame, so the first play starts from the beginning.
+    if (!touched || frame >= end) frame = 0;
+    touched = true;
+    timer = setInterval(() => { frame++; if (frame >= end) { frame = end; stop(); } drawFrame(); }, 400);
+    drawFrame();
+  }
+  function select(i, keepVerdict) {
+    stop(); cur = i; asking = false; touched = false;
+    if (!keepVerdict) last = null;
+    const c = cases[cur];
+    frame = Math.max(0, Math.min(c.frames.length - 1, c.focus_frame || 0));
+    drawQueue(); drawWhy(); drawLine(); drawFrame();
+  }
+
+  /* ---------- input ---------- */
+  const click = (id, fn) => { $(id).onclick = () => { $(id).blur(); fn(); }; };
+  click("play", play);
+  click("back", () => go(frame - 1));
+  click("fwd", () => go(frame + 1));
+  click("key", () => { keyOn = !keyOn; $("key").setAttribute("aria-pressed", keyOn); $("key").textContent = "Answer key: " + (keyOn ? "on" : "off"); drawQueue(); drawWhy(); });
+  click("reset", () => { reviews = {}; save(); select(0); });
+  const line = $("line");
+  const seek = e => { const b = line.getBoundingClientRect(); go(Math.floor((e.clientX - b.left) / b.width * cases[cur].frames.length)); };
+  line.onpointerdown = e => { line.setPointerCapture(e.pointerId); seek(e); };
+  line.onpointermove = e => { if (line.hasPointerCapture(e.pointerId)) seek(e); };
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (asking && "123".includes(k)) { decide("dismissed", REASONS[k - 1]); return e.preventDefault(); }
+    const act = {j: () => select(Math.min(cases.length - 1, cur + 1)), k: () => select(Math.max(0, cur - 1)),
+      " ": play, c: () => decide("confirmed"), d: askReason, ArrowLeft: () => go(frame - 1), ArrowRight: () => go(frame + 1),
+      Escape: () => { asking = false; drawWhy(); }}[k];
+    if (!act || (e.repeat && !k.startsWith("Arrow"))) return;
+    e.preventDefault(); act();
+  });
+  select(0);
+}
+</script>
+</body>
+</html>
